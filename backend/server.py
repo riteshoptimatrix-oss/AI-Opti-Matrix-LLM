@@ -484,7 +484,8 @@ def try_fast_memory_response(
 HINGLISH_REPLACEMENTS = [
     (r"\b(tu|tum|aap)\s+(kon|kaun)\s+(hai|ho)\b", "who are you"),
     (r"\b(kon|kaun)\s+(hai|ho)\b", "who is"),
-    (r"\b(kahan|kidhar)\s+(hai|he|hain)\b", "where is location address"),
+    (r"\b(kahan|kaha|kidhar)\b", "where location address office"),
+    (r"\b(banvani|banwani|banana|banwana)\b", "develop build"),
     (r"\b(de|do|dena|bata|batao|dikhao|dikha)\b", "show"),
     (r"\b(apna|apni|apne|tumhara|tumhari|aapka|aapki)\b", "your company"),
     (r"\b(kab)\b", "when started founded"),
@@ -552,12 +553,16 @@ def try_fast_project_response(messages: list[dict[str, Any]]) -> str | None:
     matched_tech = next((v for k, v in tech_filters.items() if re.search(rf"\b{re.escape(k)}\b", user_query)), None)
     matched_cat = next((v for k, v in cat_filters.items() if k in user_query), None)
 
+    # Do not hijack location/contact/process/hiring questions as project lists
+    if any(w in user_query for w in ("where", "location", "address", "office", "contact", "develop", "build", "price", "cost", "payment", "how ")):
+        return None
+
     asks_projects = any(
         w in user_query
         for w in ("project", "projects", "portfolio", "eportfolio", "website", "websites", "app", "apps")
     )
     asks_app_only = any(w in user_query for w in ("mobile app", "mobile application", "app project", "apps")) and "web" not in user_query
-    asks_list = asks_app_only or any(
+    asks_list = any(
         w in user_query
         for w in (
             "all", "list", "show", "send", "what ", "built", "developed",
