@@ -909,7 +909,10 @@
             // ---------- Storage ----------
             const STORE_KEY = "chatui.v1";
             const THEME_KEY = "chatui.theme";
-            const API_URL = "http://localhost:8001/v1/chat/completions";
+            const API_URL =
+                location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1"
+                    ? "http://localhost:8001/v1/chat/completions"
+                    : "/v1/chat/completions";
             const MODEL_NAME = "Qwen_Qwen3-1.7B-Q4_K_M.gguf";
             const SUGGESTIONS = [
                 { title: "Company Overview", desc: "Tell me about Opti Matrix Solutions and its history" },
