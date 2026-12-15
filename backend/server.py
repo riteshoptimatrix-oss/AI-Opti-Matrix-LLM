@@ -859,7 +859,7 @@ class RagHandler(BaseHTTPRequestHandler):
             "temperature": payload.get("temperature", 0.2),
             "top_p": payload.get("top_p", 0.9),
             "repeat_penalty": payload.get("repeat_penalty", 1.1),
-            "max_tokens": payload.get("max_tokens", 220),
+            "max_tokens": payload.get("max_tokens", 380),
             "chat_template_kwargs": payload.get(
                 "chat_template_kwargs", {"enable_thinking": False}
             ),
