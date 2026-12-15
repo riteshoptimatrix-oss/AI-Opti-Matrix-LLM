@@ -34,8 +34,8 @@ PORT = int(os.environ.get("RAG_PORT", "8001"))
 
 CHUNK_MAX_CHARS = 1200
 CHUNK_OVERLAP_CHARS = 100
-TOP_K = 3
-MAX_CONTEXT_CHARS = 1250
+TOP_K = 2
+MAX_CONTEXT_CHARS = 1900
 MAX_HISTORY_MESSAGES = 4
 
 STOPWORDS = {
@@ -92,7 +92,9 @@ TOKEN_RE = re.compile(r"[a-z0-9_]+")
 def stem_word(w: str) -> str:
     if len(w) > 4 and w.endswith("ies"):
         return w[:-3] + "y"
-    if len(w) > 4 and w.endswith("es") and not w.endswith(("ses", "xes", "zes", "ches", "shes")):
+    if len(w) > 4 and w.endswith(("ches", "shes", "sses", "xes", "zes")):
+        return w[:-2]
+    if len(w) > 4 and w.endswith("es"):
         return w[:-1]
     if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
         return w[:-1]
@@ -294,7 +296,7 @@ class CompanyIndex:
                 score = 0.0
                 source_lower = self.chunks[idx]["source"].lower()
                 if source_lower == "contact details.txt" and any(t in q_tokens for t in ("branch", "office", "location", "address", "contact", "phone", "email", "number")):
-                    score += 5.0
+                    score += 12.0
                 for term in q_tokens:
                     if term in source_lower:
                         score += 2.0
@@ -320,7 +322,7 @@ class CompanyIndex:
             per_source: Counter[str] = Counter()
             for _, idx in candidates:
                 ch = self.chunks[idx]
-                if per_source[ch["source"]] >= 2:
+                if per_source[ch["source"]] >= 1:
                     continue
                 if total_chars + len(ch["text"]) > MAX_CONTEXT_CHARS and out:
                     continue
