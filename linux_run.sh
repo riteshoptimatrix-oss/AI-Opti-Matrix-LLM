@@ -50,32 +50,32 @@ echo "============================================"
 echo "  Opti Matrix Local AI Assistant (Linux)"
 echo "============================================"
 
-# 1. Start llama-server on port 8080
-if is_up "http://127.0.0.1:8080/v1/models"; then
-    echo "[OK] llama-server is already running on port 8080."
+# 1. Start llama-server on port 1510
+if is_up "http://127.0.0.1:1510/v1/models"; then
+    echo "[OK] llama-server is already running on port 1510."
 else
-    echo "[..] Starting llama-server ($LLAMA_BIN) with $THREADS threads on port 8080..."
-    "$LLAMA_BIN" -m "$MODEL_FILE" -c 2048 -np 1 -t "$THREADS" --port 8080 > logs/llama-server.log 2>&1 &
+    echo "[..] Starting llama-server ($LLAMA_BIN) with $THREADS threads on port 1510..."
+    "$LLAMA_BIN" -m "$MODEL_FILE" -c 2048 -np 1 -t "$THREADS" --port 1510 > logs/llama-server.log 2>&1 &
     LLAMA_PID=$!
     for _ in $(seq 1 30); do
-        if is_up "http://127.0.0.1:8080/v1/models"; then
-            echo "[OK] llama-server is ready on http://127.0.0.1:8080"
+        if is_up "http://127.0.0.1:1510/v1/models"; then
+            echo "[OK] llama-server is ready on http://127.0.0.1:1510"
             break
         fi
         sleep 0.5
     done
 fi
 
-# 2. Start Python RAG backend on port 8001
-if is_up "http://127.0.0.1:8001/health"; then
-    echo "[OK] RAG backend is already running on port 8001."
+# 2. Start Python RAG backend on port 2004
+if is_up "http://127.0.0.1:2004/health"; then
+    echo "[OK] RAG backend is already running on port 2004."
 else
-    echo "[..] Starting RAG backend on port 8001..."
+    echo "[..] Starting RAG backend on port 2004..."
     "$PYTHON_BIN" ./backend/server.py > logs/rag-backend.log 2>&1 &
     RAG_PID=$!
     for _ in $(seq 1 20); do
-        if is_up "http://127.0.0.1:8001/health"; then
-            echo "[OK] RAG backend is ready on http://127.0.0.1:8001"
+        if is_up "http://127.0.0.1:2004/health"; then
+            echo "[OK] RAG backend is ready on http://127.0.0.1:2004"
             break
         fi
         sleep 0.5

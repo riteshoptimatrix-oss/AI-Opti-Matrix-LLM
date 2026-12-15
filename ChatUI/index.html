@@ -911,7 +911,7 @@
             const THEME_KEY = "chatui.theme";
             const API_URL =
                 location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1"
-                    ? "http://localhost:8001/v1/chat/completions"
+                    ? "http://localhost:2004/v1/chat/completions"
                     : "/v1/chat/completions";
             const MODEL_NAME = "Qwen_Qwen3-1.7B-Q4_K_M.gguf";
             const SUGGESTIONS = [
@@ -1309,7 +1309,7 @@
                     if (aborted || err?.name === "AbortError") return;
                     msg.pending = false;
                     msg.streaming = false;
-                    msg.content = `**Connection error:** ${err?.message || "Failed to reach local RAG backend."}\n\nMake sure \`backend/server.py\` (port 8001) and \`llama-server.exe\` (port 8080) are running.`;
+                    msg.content = `**Connection error:** ${err?.message || "Failed to reach local RAG backend."}\n\nMake sure \`backend/server.py\` (port 2004) and \`llama-server.exe\` (port 1510) are running.`;
                     finish();
                 }
             }

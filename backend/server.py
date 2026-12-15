@@ -28,9 +28,9 @@ COMPANY_DATA_DIR = (
     and any((BASE_DIR / "ChatUI" / "company_data").iterdir())
     else BASE_DIR / "company_data"
 )
-LLAMA_CHAT_URL = os.environ.get("LLAMA_CHAT_URL", "http://127.0.0.1:8080/v1/chat/completions")
+LLAMA_CHAT_URL = os.environ.get("LLAMA_CHAT_URL", "http://127.0.0.1:1510/v1/chat/completions")
 HOST = os.environ.get("RAG_HOST", "127.0.0.1")
-PORT = int(os.environ.get("RAG_PORT", "8001"))
+PORT = int(os.environ.get("RAG_PORT", "2004"))
 
 CHUNK_MAX_CHARS = 1200
 CHUNK_OVERLAP_CHARS = 100

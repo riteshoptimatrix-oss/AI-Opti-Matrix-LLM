@@ -15,7 +15,7 @@ Double-click `start.bat` (or run from PowerShell):
 ```
 Or start services manually:
 ```powershell
-.\llama-server.exe -m ".\Qwen_Qwen3-1.7B-Q4_K_M.gguf" -c 2048 -np 1 -t 4 --port 8080
+.\llama-server.exe -m ".\Qwen_Qwen3-1.7B-Q4_K_M.gguf" -c 2048 -np 1 -t 4 --port 1510
 python .\backend\server.py
 ```
 
@@ -29,6 +29,6 @@ chmod +x linux_run.sh
 Then open `ChatUI/index.html` in your browser.
 
 ## API URLs
-- **RAG Backend (used by `ChatUI`):** `http://localhost:8001/v1`
-- **Health Check:** `http://localhost:8001/health`
-- **Raw `llama-server` OpenAI-compatible API:** `http://localhost:8080/v1`
+- **RAG Backend (used by `ChatUI`):** `http://localhost:2004/v1`
+- **Health Check:** `http://localhost:2004/health`
+- **Raw `llama-server` OpenAI-compatible API:** `http://localhost:1510/v1`
