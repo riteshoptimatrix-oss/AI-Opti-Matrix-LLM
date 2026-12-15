@@ -1,0 +1,299 @@
+Here are some of the WordPress websites we have designed and developed:
+
+  Azon Live (https                 : //azonlive.com/)
+  Asteroid Microns (https          : //www.asteroidmicrons.com/)
+  Raja Interiors (https            : //www.rajainteriors.in/)
+  Ajrakh by Juned (https           : //www.ajrakhbyjuned.com/)
+  Pollux (https                    : //www.polluxporcelano.co.in/)
+  Market Minds Digital (https      : //www.marketmindsdigital.in/)
+  Nirvan Fab (https                : //www.nirvanfab.com/)
+  Village Wine & Spirits (https    : //www.villagewinesandspirit.com/)
+  Greg's Sprinklers Inc. (https    : //www.gregssprinklers.com/)
+  Holistic Life Care (https        : //www.holisticlifecares.com/)
+  P CHHAJED & CO LLP (https        : //pchhajed.com/)
+  Kalapurnam Institute (https      : //www.kalapurnaminstitute.com/)
+  Desert King Resort (https        : //www.desertkingresort.com/)
+  Multi Engineers (http            : //multiengineers.in/)
+  Hotel The Farm Inn (https        : //www.hotelthefarminn.com/)
+  World Talent Organization (https : //www.worldtalentorg.com/)
+  MBPS Solutions (https            : //www.mbpssolutions.com/)
+  Shri Navkar Metals Ltd. (https   : //www.shrinavkar.com/)
+  Shape Me Up (https               : //www.shapemeupmedspa.com/)
+  Jainson Locks (https             : //www.jainsonlocks.com/)
+  Jain Network (http               : //www.jainnetwork.com/)
+  NeeRain (http                    : //www.neerain.com/)
+  Gujarat Tour Guide (https        : //www.gujarattourguide.in/)
+  Palak Shah & Associates (http    : //www.capalakshah.com/)
+  Dan Caco Realtors (http          : //www.dancacorealtor.ca/)
+  Trimech Engineers (http          : //www.trimechindia.com/)
+  ROI Software Solution (https     : //www.roisoftwaresolution.com/)
+  Lloyd Neck Bath Club (http       : //lloydneckbathclub.org/)
+  Riya Mehta (https                : //www.rmriyamehta.com/)
+
+  If you would like, I can also help you explore our other website development projects or share examples based on a specific industry.
+
+  Here are some of the React JS websites we have built:
+
+  Kenwood Engineering Solutions LLP (https : //www.kenwoodengineering.com/)
+
+  Here are some of the PHP (Traditional Server-rendered) websites we have built:
+
+  Shree Ambica Paints (https         : //shreeambicapaints.com/)
+  Shaso Fin Tax (https               : //www.shasofintax.com/)
+  Stay Guru (https                   : //www.stayguru.in/)
+  Fresh Gold Water (https            : //www.freshgoldwater.com/)
+  Chaitanyadham (https               : //www.chaitanyadham.com/)
+  Thanku Gujarati (https             : //www.thankugujarati.com/)
+  HariOm Tours & Travels (http       : //www.hariomtoursandtravels.com/)
+  White House Public School (http    : //www.whitehousepublicschool.in/)
+  Hari-Om Tours & Travels (http      : //www.kutchtoursandtravels.com/)
+  Shree Publicity (http              : //www.shreepublicity.com/)
+  Parshwa Padmavati Industries (http : //www.ppinds.in/)
+  Parshwa Padmavati Gold (http       : //www.ppgold.in/)
+  Prince Courier And Cargo (http     : //www.princecourierservice.com/)
+  First Look Jewellery (http         : //www.firstlookjewellery.com/)
+
+  Here are some of the .NET Core / Framework websites we have built:
+
+  Peuro Metals Pvt Ltd (https    : //www.peurometals.in/)
+  Padmam Solutions Pvt Ltd (http : //padmamcapital.com/)
+  Gabelli and Partners (http     : //www.gabellipartners.com/)
+
+  Here are some of the Shopify websites we have built:
+
+  Gabelli And Securities (http : //www.gabellisecurities.com/)
+
+  Here are some of the CMS / Squarespace websites we have built:
+
+  All In One Landscaping (https : //www.allinonelandscaping.ca/)
+
+  Here are some of the Webflow websites we have built:
+
+  Diwas Luxury Weddings (https       : //www.diwasluxuryweddings.com/)
+  TRP Global (https                  : //www.trpglobal.in/)
+  Ananke Shipping & Logistics (https : //www.anankegroup.in/)
+  PTS Bus (https                     : //www.ptsbus.com/)
+  Kutch Stay & Tours (https          : //www.kutchstayandtours.com/)
+  Angel Products (https              : //www.angelproducts.co.in/)
+  Kalikund Group (https              : //www.kalikundgroup.com/)
+  CA Harshil Sheth (https            : //www.caharshil.com/)
+  Tirthesh Travels (https            : //www.tirtheshtravels.com/)
+  Dharmi Tourism (https              : //www.dharmitourism.com/)
+  Aarmor Group (http                 : //aarmorgroup.com/)
+  Ratna World (https                 : //www.ratnaworld.com/)
+  HD Microns (http                   : //www.hdmicrons.com/)
+  Kutch Rann Utsav Booking (https    : //www.kutchrannutsavbooking.in/)
+  Kriya Advertisement (http          : //www.kriyaadvertisement.com/)
+  Ambika Courier & Cargo (http       : //www.ambikacourier.com/)
+  Kushal Trading Company (https      : //www.kushaltrading.co.in/)
+
+  Here are some of the HTML / CSS / JavaScript websites we have built:
+
+  Morakhia Group (https                    : //www.morakhiagroup.com/)
+  Ease Biz (https                          : //www.ease.biz/)
+  Perth Local Taxi (https                  : //www.perthtaxibooking.com/)
+  African Healthcare Supply Network (https : //www.ahsnetwork.org/)
+  Navvnidhi Realty (https                  : //www.navvnidhirealty.com/)
+  • Shree Umiya Engineering ( U-Star Wheel) (https://www.ustarwheel.in/)
+  Parul Industries (https            : //www.parulindustries.com/)
+  Longhorn Engraving (https          : //www.longhornengraving.com/)
+  Sontech (https                     : //www.sontech.in/)
+  Shri Kutchi Jain Seva Samaj (https : //www.kjss.org/)
+  D2D Solar (https                   : //d2dsolar.in/)
+  BBJ Infrastructure (https          : //www.bbjinfra.com/)
+  Balaji Air Travels (https          : //www.balajiairtravels.com/)
+  Kshitij Villas & Stay (https       : //www.kshitijstay.com/)
+  Sakhanpara Publicity (https        : //www.sakhanpara.com/)
+  Acon Innovations (https            : //www.aconinnovations.com/)
+  BP Lubricants Pvt. Ltd. (https     : //www.bplubricants.in/)
+  • Shalibhadra Mutual Fund Distributors LLP (https://www.shalibhadra.in/)
+  Qlik Biz (https                          : //www.qlik.biz/)
+  Shree Nar Narayan Tours & Travels (https : //www.narnarayantour.com/)
+  SK Tours & Travel (https                 : //www.sktravels.co.ug/)
+  Language Dean (https                     : //www.languagedean.com/)
+  ProAct Accountants (https                : //www.proactaccountants.co.uk/)
+  Capital Sprout (https                    : //www.capitalsprout.in/)
+  Kalrav Hospital (https                   : //www.kalravhospital.com/)
+  Bukhari Logistics Solution (https        : //blslive.com/)
+  BizTea (https                            : //www.biztea.in/)
+  Gurukrupa Real Estate (https             : //www.gurukruparealestate.com/)
+  • Ind-Tech Consultancy and Technocrate Services (https://www.ind-techconsultants.com/)
+  MAK Corporation (https                        : //www.makcorporation.in/)
+  Job Power (https                              : //www.jobpower.in/)
+  Shree Ganesh Papad (https                     : //www.ganeshindustriesbhuj.com/)
+  Sign Kraft (https                             : //www.signkraft.in/)
+  BagBee (https                                 : //www.bagbee.in/)
+  Ayo Taxi (https                               : //www.ayotaxi.com/)
+  Jain Alert Group of India (http               : //www.jainalertgroupofindia.org/)
+  Anar Corporation (http                        : //www.anarcorporation.com/)
+  Rann Home Stay (http                          : //www.rannhomestay.in/)
+  Daze Off Studio (https                        : //www.dazeoffstudio.com/)
+  Rishika (http                                 : //www.rishika.org/)
+  Meetraj Tours & Travels (http                 : //www.meetraj.com/)
+  Priscon Biotech (http                         : //www.prisconbiotech.com/)
+  Deep Koradia & Associates (http               : //www.cadeepkoradia.com/)
+  Yashraj Travels (https                        : //www.yashrajtravels.in/)
+  Golden Stone (http                            : //goldenstone.co.in/)
+  Royal King Resort (http                       : //royalkingresort.com/)
+  Shubhlaxmi Industries (http                   : //www.shubhgum.co.in/)
+  BOM GIM (https                                : //www.bomgim.com/)
+  Navmeet Cargo (http                           : //www.navmeetcargo.com/)
+  Kutch Tour Guide - Unique Travel Agency (http : //www.kutchtourguide.com/)
+  Aumento Technologies (http                    : //www.aumentotec.com/)
+  Shiv Suppliers (https                         : //www.shivsuppliers.com/)
+  GB Builders (https                            : //www.gbbuilder.in/)
+  Vijapur Panjrapole (https                     : //www.vijapurpanjrapole.org/)
+
+  Here are some of the Healthcare projects we have built along with their tech stacks:
+
+  African Healthcare Supply Network (https : //www.ahsnetwork.org/) - HTML / CSS / JavaScript
+  Shape Me Up (https                       : //www.shapemeupmedspa.com/) - WordPress
+  Priscon Biotech (http                    : //www.prisconbiotech.com/) - HTML / CSS / JavaScript
+  Katira Imaging Center (http              : //www.katiraimagingcenter.com/)
+
+  Here are some of the Real Estate projects we have built:
+
+  Dan Caco Realtors (http : //www.dancacorealtor.ca/) - WordPress
+  GB Builders (https      : //www.gbbuilder.in/) - HTML/CSS/JS
+
+  Here are some of the Travel and Tourism projects we have built along with their tech stacks:
+
+  Perth Local Taxi (https                       : //www.perthtaxibooking.com/) - HTML / CSS / JavaScript
+  PTS Bus (https                                : //www.ptsbus.com/) - Webflow
+  Kutch Stay & Tours (https                     : //www.kutchstayandtours.com/) - Webflow
+  Balaji Air Travels (https                     : //www.balajiairtravels.com/) - HTML / CSS / JavaScript
+  Stay Guru (https                              : //www.stayguru.in/) - PHP / Traditional Server-rendered Website
+  Tirthesh Travels (https                       : //www.tirtheshtravels.com/) - Webflow
+  Shree Nar Narayan Tours & Travels (https      : //www.narnarayantour.com/) - HTML / CSS / JavaScript
+  SK Tours & Travel (https                      : //www.sktravels.co.ug/) - HTML / CSS / JavaScript
+  Dharmi Tourism (https                         : //www.dharmitourism.com/) - Webflow
+  Desert King Resort (https                     : //www.desertkingresort.com/) - WordPress
+  Ayo Taxi (https                               : //www.ayotaxi.com/) - HTML / CSS / JavaScript
+  Rann Home Stay (http                          : //www.rannhomestay.in/) - HTML / CSS / JavaScript
+  Gujarat Tour Guide (https                     : //www.gujarattourguide.in/) - WordPress
+  Kutch Rann Utsav Booking (https               : //www.kutchrannutsavbooking.in/) - Webflow
+  HariOm Tours & Travels (http                  : //www.hariomtoursandtravels.com/) - PHP / Traditional Server-rendered Website
+  Meetraj Tours & Travels (http                 : //www.meetraj.com/) - HTML / CSS / JavaScript
+  Yashraj Travels (https                        : //www.yashrajtravels.in/) - HTML / CSS / JavaScript
+  Hari-Om Tours & Travels (http                 : //www.kutchtoursandtravels.com/) - PHP / Traditional Server-rendered Website
+  Royal King Resort (http                       : //royalkingresort.com/) - HTML / CSS / JavaScript
+  Kutch Tour Guide – Unique Travel Agency (http : //www.kutchtourguide.com/) - HTML / CSS / JavaScript
+  Lloyd Neck Bath Club (http                    : //lloydneckbathclub.org/) - WordPress
+
+  Here are some of the Religious Organization and Community projects we have built along with their tech stacks:
+
+  Chaitanyadham (https            : //www.chaitanyadham.com/) - PHP / Traditional Server-rendered Website
+  Ratna World (https              : //www.ratnaworld.com/) - Webflow
+  Jain Alert Group Of India (http : //www.jainalertgroupofindia.org/) - HTML / CSS / JavaScript
+  Jain Network (http              : //www.jainnetwork.com/) - WordPress
+
+  Here are some of the Manufacturer / Industrial projects we have built along with their tech stacks:
+
+  Shree Ganesh Papad (https : //www.ganeshindustriesbhuj.com/) - HTML / CSS / JavaScript
+
+  Here are some of the Education projects we have built along with their tech stacks:
+
+  Kalapurnam Institute (https     : //www.kalapurnaminstitute.com/) - WordPress
+  White House Public School (http : //www.whitehousepublicschool.in/) - PHP / Traditional Server-rendered Website
+
+  Here are some of the eCommerce projects we have built along with their tech stacks:
+
+  Azon Live (https             : //azonlive.com/) - WordPress
+  Parshwa Padmavati Gold (http : //www.ppgold.in/) - PHP / Traditional Server-rendered Website
+  First Look Jewellery (http   : //www.firstlookjewellery.com/) - PHP / Traditional Server-rendered Website
+
+  Here are some of the Cargo and Courier projects we have built along with their tech stacks:
+
+  Bukhari Logistics Solution (https : //blslive.com/) - HTML / CSS / JavaScript
+  Ambika Courier & Cargo (http      : //www.ambikacourier.com/) - Webflow
+  Prince Courier And Cargo (http    : //www.princecourierservice.com/) - PHP / Traditional Server-rendered Website
+  BOM GIM (https                    : //www.bomgim.com/) - HTML / CSS / JavaScript
+  Navmeet Cargo (http               : //www.navmeetcargo.com/) - HTML / CSS / JavaScript
+
+  Here are some of the C orporate projects we have built along with their tech stacks:
+
+  Morakhia Group (https              : //www.morakhiagroup.com/) - HTML / CSS / JavaScript
+  Diwas Luxury Weddings (https       : //www.diwasluxuryweddings.com/) - Webflow
+  Asteroid Microns (https            : //www.asteroidmicrons.com/) - WordPress
+  Ease Biz (https                    : //www.ease.biz/) - HTML / CSS / JavaScript
+  Raja Interiors (https              : //www.rajainteriors.in/) - WordPress
+  Shree Ambica Paints (https         : //shreeambicapaints.com/) - PHP / Traditional Server-rendered Website
+  Shaso Fin Tax (https               : //www.shasofintax.com/) - PHP / Traditional Server-rendered Website
+  TRP Global (https                  : //www.trpglobal.in/) - Webflow
+  Navvnidhi Realty (https            : //www.navvnidhirealty.com/) - HTML / CSS / JavaScript
+  Ajrakh by Juned (https             : //www.ajrakhbyjuned.com/) - WordPress
+  Pollux (https                      : //www.polluxporcelano.co.in/) - WordPress
+  Market Minds Digital (https        : //www.marketmindsdigital.in/) - WordPress
+  Ananke Shipping & Logistics (https : //www.anankegroup.in/) - Webflow
+  Nirvan Fab (https                  : //www.nirvanfab.com/) - WordPress
+  • Shree Umiya Engineering ( U-Star Wheel) (https://www.ustarwheel.in/) - HTML / CSS / JavaScript
+  Kenwood Engineering Solutions LLP (https : //www.kenwoodengineering.com/) - React
+  Parul Industries (https                  : //www.parulindustries.com/) - HTML / CSS / JavaScript
+  Longhorn Engraving (https                : //www.longhornengraving.com/) - HTML / CSS / JavaScript
+  Village Wine & Spirits (https            : //www.villagewinesandspirit.com/) - WordPress
+  Peuro Metals Pvt Ltd (https              : //www.peurometals.in/) - .NET Core / Framework
+  Sontech (https                           : //www.sontech.in/) - HTML / CSS / JavaScript
+  D2D Solar (https                         : //d2dsolar.in/) - HTML / CSS / JavaScript
+  Greg’s Sprinklers Inc. (https            : //www.gregssprinklers.com/) - WordPress
+  BBJ Infrastructure (https                : //www.bbjinfra.com/) - HTML / CSS / JavaScript
+  Kshitij Villas & Stay (https             : //www.kshitijstay.com/) - HTML / CSS / JavaScript
+  Holistic Life Care (https                : //www.holisticlifecares.com/) - WordPress
+  P CHHAJED & CO LLP (https                : //pchhajed.com/) - WordPress
+  Sakhanpara Publicity (https              : //www.sakhanpara.com/) - HTML / CSS / JavaScript
+  Angel Products (https                    : //www.angelproducts.co.in/) - Webflow
+  Kalikund Group (https                    : //www.kalikundgroup.com/) - Webflow
+  Fresh Gold Water (https                  : //www.freshgoldwater.com/) - PHP / Traditional Server-rendered Website
+  CA Harshil Sheth (https                  : //www.caharshil.com/) - Webflow
+  Acon Innovations (https                  : //www.aconinnovations.com/) - HTML / CSS / JavaScript
+  BP Lubricants Pvt. Ltd. (https           : //www.bplubricants.in/) - HTML / CSS / JavaScript
+  • Shalibhadra Mutual Fund Distributors LLP (https://www.shalibhadra.in/) - HTML / CSS / JavaScript
+  Qlik Biz (https              : //www.qlik.biz/) - HTML / CSS / JavaScript
+  Language Dean (https         : //www.languagedean.com/) - HTML / CSS / JavaScript
+  ProAct Accountants (https    : //www.proactaccountants.co.uk/) - HTML / CSS / JavaScript
+  Capital Sprout (https        : //www.capitalsprout.in/) - HTML / CSS / JavaScript
+  Kalrav Hospital (https       : //www.kalravhospital.com/) - HTML / CSS / JavaScript
+  BizTea (https                : //www.biztea.in/) - HTML / CSS / JavaScript
+  Gurukrupa Real Estate (https : //www.gurukruparealestate.com/) - HTML / CSS / JavaScript
+  Multi Engineers (http        : //multiengineers.in/) - WordPress
+  Aarmor Group (http           : //aarmorgroup.com/) - Webflow
+  • Ind-Tech Consultancy and Technocrate Services (https://www.ind-techconsultants.com/) - HTML / CSS / JavaScript
+  MAK Corporation (https             : //www.makcorporation.in/) - HTML / CSS / JavaScript
+  Hotel The Farm Inn (https          : //www.hotelthefarminn.com/) - WordPress
+  Job Power (https                   : //www.jobpower.in/) - HTML / CSS / JavaScript
+  World Talent Organization (https   : //www.worldtalentorg.com/) - WordPress
+  All In One Landscaping (https      : //www.allinonelandscaping.ca/) - Squarespace
+  MBPS Solutions (https              : //www.mbpssolutions.com/) - WordPress
+  Parliament of Sierra Leone (https  : //www.parliament.gov.sl/) - Corporate Website
+  Shri Navkar Metals Ltd. (https     : //www.shrinavkar.com/) - WordPress
+  Sign Kraft (https                  : //www.signkraft.in/) - HTML / CSS / JavaScript
+  BagBee (https                      : //www.bagbee.in/) - HTML / CSS / JavaScript
+  Padmam Solutions Pvt Ltd (http     : //padmamcapital.com/) - .NET Core / Framework
+  Jainson Locks (https               : //www.jainsonlocks.com/) - WordPress
+  HD Microns (http                   : //www.hdmicrons.com/) - Webflow
+  Anar Corporation (http             : //www.anarcorporation.com/) - HTML / CSS / JavaScript
+  NeeRain (http                      : //www.neerain.com/) - WordPress
+  Daze Off Studio (https             : //www.dazeoffstudio.com/) - HTML / CSS / JavaScript
+  Rishika (http                      : //www.rishika.org/) - HTML / CSS / JavaScript
+  Kriya Advertisement (http          : //www.kriyaadvertisement.com/) - Webflow
+  Deep Koradia & Associates (http    : //www.cadeepkoradia.com/) - HTML / CSS / JavaScript
+  Golden Stone (http                 : //goldenstone.co.in/) - HTML / CSS / JavaScript
+  Palak Shah & Associates (http      : //www.capalakshah.com/) - WordPress
+  Shree Publicity (http              : //www.shreepublicity.com/) - PHP / Traditional Server-rendered Website
+  Shubhlaxmi Industries (http        : //www.shubhgum.co.in/) - HTML / CSS / JavaScript
+  Gabelli and Partners (http         : //www.gabellipartners.com/) - .NET Core / Framework
+  Gabelli And Securities (http       : //www.gabellisecurities.com/) - Shopify
+  Parshwa Padmavati Industries (http : //www.ppinds.in/) - PHP / Traditional Server-rendered Website
+  Trimech Engineers (http            : //www.trimechindia.com/) - WordPress
+  ROI Software Solution (https       : //www.roisoftwaresolution.com/) - WordPress
+  Aumento Technologies (http         : //www.aumentotec.com/) - HTML / CSS / JavaScript
+  Shiv Suppliers (https              : //www.shivsuppliers.com/) - HTML / CSS / JavaScript
+  Kushal Trading Company (https      : //www.kushaltrading.co.in/) - Webflow
+
+  Here are some of our other projects we have built along with their tech stacks:
+
+  Shri Kutchi Jain Seva Samaj (https : //www.kjss.org/) - HTML / CSS / JavaScript
+  Thanku Gujarati (https             : //www.thankugujarati.com/) - PHP / Traditional Server-rendered Website
+  Riya Mehta (https                  : //www.rmriyamehta.com/) - WordPress
+  Vijapur Panjrapole (https          : //www.vijapurpanjrapole.org/) - HTML / CSS / JavaScript
+
+  HealthCare, E-Commerce, Corporate

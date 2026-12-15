@@ -1,0 +1,1 @@
+.\llama-server.exe -m ".\Qwen_Qwen3-1.7B-Q4_K_M.gguf" -c 2048 --port 8080

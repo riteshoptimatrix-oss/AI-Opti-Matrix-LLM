@@ -1,0 +1,33 @@
+# Large LLM model weights (exceeds GitHub 100MB limit)
+*.gguf
+*.bin
+*.safetensors
+
+# llama.cpp Windows & Linux binaries / shared libraries
+*.exe
+*.dll
+*.so
+*.dylib
+llama-server
+llama-cli
+LICENSE-LLVM-OpenMP
+
+# Logs & runtime artifacts
+logs/
+*.log
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp

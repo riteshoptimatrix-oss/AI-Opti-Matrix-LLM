@@ -1,0 +1,746 @@
+[
+    {
+        "project_name": "Kutch Buisness Forum",
+        "project_site": "https://www.kutchbusinessforum.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Atal Hospitality",
+        "project_site": "https://www.atalhospitality.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Glorious Gujarat",
+        "project_site": "https://www.gloriousgujarat.in/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Mahendra C. Shah",
+        "project_site": "https://www.mcshah.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Leedax Lighting Technology",
+        "project_site": "https://www.leedax.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Auto Supplies Uganda",
+        "project_site": "https://www.autosuppliesuganda.com/",
+        "project_category": "Manufacturer Industrial",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Mindful Mindset",
+        "project_site": "https://www.mindfulmindset.in/",
+        "project_category": "Education",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Rannkaar Crafts",
+        "project_site": "https://www.rannkaarcrafts.com/",
+        "project_category": "eCommerce Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Khushi Tours",
+        "project_site": "https://www.khushitours.in/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Star Travels",
+        "project_site": "https://www.startravelsgujarat.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "V Square Holidays",
+        "project_site": "https://www.vsquareholidays.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Shiv Suppliers",
+        "project_site": "https://www.shivsuppliers.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Morakhia Group",
+        "project_site": "https://www.morakhiagroup.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Kushal Trading Company",
+        "project_site": "https://www.kushaltrading.co.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "GB Builders",
+        "project_site": "https://www.gbbuilder.in/",
+        "project_category": "Real Estate",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Diwas Luxury Weddings",
+        "project_site": "https://www.diwasluxuryweddings.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Azon Live",
+        "project_site": "https://azonlive.com/",
+        "project_category": "eCommerce Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Asteroid Microns",
+        "project_site": "https://www.asteroidmicrons.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Ease Biz",
+        "project_site": "https://www.ease.biz/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Raja Interiors",
+        "project_site": "https://www.rajainteriors.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Perth Local Taxi",
+        "project_site": "https://www.perthtaxibooking.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Shree Ambica Paints",
+        "project_site": "https://shreeambicapaints.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Shaso Fin Tax",
+        "project_site": "https://www.shasofintax.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Riya Mehta",
+        "project_site": "https://www.rmriyamehta.com/",
+        "project_category": "Others",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "TRP Global",
+        "project_site": "https://www.trpglobal.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "African Healthcare Supply Network",
+        "project_site": "https://www.ahsnetwork.org/",
+        "project_category": "Healthcare",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Navvnidhi Realty",
+        "project_site": "https://www.navvnidhirealty.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Ajrakh by Juned",
+        "project_site": "https://www.ajrakhbyjuned.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Pollux",
+        "project_site": "https://www.polluxporcelano.co.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Market Minds Digital",
+        "project_site": "https://www.marketmindsdigital.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Ananke Shipping & Logistics",
+        "project_site": "https://www.anankegroup.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Nirvan Fab",
+        "project_site": "https://www.nirvanfab.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "PTS Bus",
+        "project_site": "https://www.ptsbus.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Shree Umiya Engineering ( U-Star Wheel)",
+        "project_site": "https://www.ustarwheel.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Kenwood Engineering Solutions LLP",
+        "project_site": "https://www.kenwoodengineering.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Parul Industries",
+        "project_site": "https://www.parulindustries.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Peuro Metals Pvt Ltd",
+        "project_site": "https://www.peurometals.in",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Kutch Stay & Tours",
+        "project_site": "https://www.kutchstayandtours.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Sontech",
+        "project_site": "https://www.sontech.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Shri Kutchi Jain Seva Samaj",
+        "project_site": "https://www.kjss.org/",
+        "project_category": "Others",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "D2D Solar",
+        "project_site": "https://d2dsolar.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Greg’s Sprinklers Inc.",
+        "project_site": "https://www.gregssprinklers.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "BBJ Infrastructure",
+        "project_site": "https://www.bbjinfra.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Balaji Air Travels",
+        "project_site": "https://www.balajiairtravels.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Kshitij Villas & Stay",
+        "project_site": "https://www.kshitijstay.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Holistic Life Care",
+        "project_site": "https://www.holisticlifecares.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "P CHHAJED & CO LLP",
+        "project_site": "https://pchhajed.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Sakhanpara Publicity",
+        "project_site": "https://www.sakhanpara.com",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Angel Products",
+        "project_site": "https://www.angelproducts.co.in",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Kalikund Group",
+        "project_site": "https://www.kalikundgroup.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Fresh Gold Water",
+        "project_site": "https://www.freshgoldwater.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Chaitanyadham",
+        "project_site": "https://www.chaitanyadham.com/",
+        "project_category": "Religious Organization",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Vijapur Panjrapole",
+        "project_site": "https://www.vijapurpanjrapole.org/",
+        "project_category": "Others",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "CA Harshil Sheth",
+        "project_site": "https://www.caharshil.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Kalapurnam Institute",
+        "project_site": "https://www.kalapurnaminstitute.com/",
+        "project_category": "Education",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Tirthesh Travels",
+        "project_site": "https://www.tirtheshtravels.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "BP Lubricants Pvt. Ltd.",
+        "project_site": "https://www.bplubricants.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Shalibhadra Mutual Fund Distributors LLP",
+        "project_site": "https://www.shalibhadra.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Qlik Biz",
+        "project_site": "https://www.qlik.biz/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Shree Nar Narayan Tours & Travels",
+        "project_site": "https://www.narnarayantour.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "Vue.js"
+    },
+    {
+        "project_name": "Language Dean",
+        "project_site": "https://www.languagedean.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "Vue.js"
+    },
+    {
+        "project_name": "ProAct Accountants",
+        "project_site": "https://www.proactaccountants.co.uk/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Kalrav Hospital",
+        "project_site": "https://www.kalravhospital.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Bukhari Logistics Solution",
+        "project_site": "https://blslive.com/",
+        "project_category": "Cargo And Courier Services",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Dharmi Tourism",
+        "project_site": "https://www.dharmitourism.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Desert King Resort",
+        "project_site": "https://www.desertkingresort.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "BizTea",
+        "project_site": "https://www.biztea.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Gurukrupa Real Estate",
+        "project_site": "https://www.gurukruparealestate.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Aarmor Group",
+        "project_site": "http://aarmorgroup.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Ind-Tech Consultancy and Technocrate Services",
+        "project_site": "https://www.ind-techconsultants.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "MAK Corporation",
+        "project_site": "https://www.makcorporation.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Ratna World",
+        "project_site": "https://www.ratnaworld.com/",
+        "project_category": "Religious and Communities",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Hotel The Farm Inn",
+        "project_site": "https://www.hotelthefarminn.com/",
+        "project_category": "Corporate Website",
+        "programming_language": null
+    },
+    {
+        "project_name": "Job Power",
+        "project_site": "https://www.jobpower.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "World Talent Organization",
+        "project_site": "https://www.worldtalentorg.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "All In One Landscaping",
+        "project_site": "https://www.allinonelandscaping.ca/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "MBPS Solutions",
+        "project_site": "https://www.mbpssolutions.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Parliament of Sierra Leone",
+        "project_site": null,
+        "project_category": "Corporate Website",
+        "programming_language": null
+    },
+    {
+        "project_name": "Shree Ganesh Papad",
+        "project_site": "https://www.ganeshindustriesbhuj.com/",
+        "project_category": "Manufacturer Industrial",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Shri Navkar Metals Ltd.",
+        "project_site": "https://www.shrinavkar.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Sign Kraft",
+        "project_site": "https://www.signkraft.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "BagBee",
+        "project_site": "https://www.bagbee.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "Vue.js"
+    },
+    {
+        "project_name": "Padmam Solutions Pvt Ltd",
+        "project_site": "http://padmamcapital.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Shape Me Up",
+        "project_site": "https://www.shapemeupmedspa.com/",
+        "project_category": "Healthcare",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Ayo Taxi",
+        "project_site": "https://www.ayotaxi.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "Vue.js"
+    },
+    {
+        "project_name": "Thanku Gujarati",
+        "project_site": "https://www.thankugujarati.com/",
+        "project_category": "Others",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "HD Microns",
+        "project_site": "http://www.hdmicrons.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Jain Alert Group Of India",
+        "project_site": "http://www.jainalertgroupofindia.org/",
+        "project_category": "Religious and Communities",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Anar Corporation",
+        "project_site": "http://www.anarcorporation.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Jain Network",
+        "project_site": "http://www.jainnetwork.com",
+        "project_category": "Religious Organization",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "NeeRain",
+        "project_site": "http://www.neerain.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Rann Home Stay",
+        "project_site": "http://www.rannhomestay.in/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Gujarat Tour Guide",
+        "project_site": "https://www.gujarattourguide.in",
+        "project_category": "Travel and Tourism",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Daze Off Studio",
+        "project_site": "https://www.dazeoffstudio.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Rishika",
+        "project_site": "http://www.rishika.org/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Kutch Rann Utsav Booking",
+        "project_site": "https://www.kutchrannutsavbooking.in/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Kriya Advertisement",
+        "project_site": "http://www.kriyaadvertisement.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Ambika Courier & Cargo",
+        "project_site": "http://www.ambikacourier.com/",
+        "project_category": "Cargo And Courier Services",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Meetraj Tours & Travels",
+        "project_site": "http://www.meetraj.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Priscon Biotech",
+        "project_site": "http://www.prisconbiotech.com/",
+        "project_category": "Healthcare",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Deep Koradia & Associates",
+        "project_site": "http://www.cadeepkoradia.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Katira Imaging Center",
+        "project_site": "http://www.katiraimagingcenter.com/",
+        "project_category": "Healthcare",
+        "programming_language": null
+    },
+    {
+        "project_name": "Yashraj Travels",
+        "project_site": "https://www.yashrajtravels.in/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Golden Stone",
+        "project_site": "http://goldenstone.co.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "White House Public School",
+        "project_site": "http://www.whitehousepublicschool.in/",
+        "project_category": "Education",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Palak Shah & Associates",
+        "project_site": "http://www.capalakshah.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Hari-Om Tours & Travels",
+        "project_site": "http://www.kutchtoursandtravels.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Royal King Resort",
+        "project_site": "http://royalkingresort.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Shree Publicity",
+        "project_site": "http://www.shreepublicity.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Shubhlaxmi Industries",
+        "project_site": "http://www.shubhgum.co.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Gabelli and Partners",
+        "project_site": "http://www.gabellipartners.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Gabelli And Securities",
+        "project_site": "http://www.gabellisecurities.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Dan Caco Realtors",
+        "project_site": "http://www.dancacorealtor.ca/",
+        "project_category": "Real Estate",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Parshwa Padmavati Industries",
+        "project_site": "http://www.ppinds.in/",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Parshwa Padmavati Gold",
+        "project_site": "http://www.ppgold.in/",
+        "project_category": "eCommerce Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Trimech Engineers",
+        "project_site": "http://www.trimechindia.com/",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Prince Courier And Cargo",
+        "project_site": "http://www.princecourierservice.com/",
+        "project_category": "Cargo And Courier Services",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "BOM GIM",
+        "project_site": "https://www.bomgim.com/",
+        "project_category": "Cargo And Courier Services",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Navmeet Cargo",
+        "project_site": "http://www.navmeetcargo.com/",
+        "project_category": "Cargo And Courier Services",
+        "programming_language": "HTML5"
+    },
+    {
+        "project_name": "Kutch Tour Guide – Unique Travel Agency",
+        "project_site": "http://www.kutchtourguide.com/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "First Look Jewellery",
+        "project_site": "http://www.firstlookjewellery.com/",
+        "project_category": "eCommerce Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "ROI Software Solution",
+        "project_site": "https://www.roisoftwaresolution.com",
+        "project_category": "Corporate Website",
+        "programming_language": "WordPress"
+    },
+    {
+        "project_name": "Aumento Technologies",
+        "project_site": "http://www.aumentotec.com",
+        "project_category": "Corporate Website",
+        "programming_language": "PHP"
+    },
+    {
+        "project_name": "Lloyd Neck Bath Club",
+        "project_site": "http://lloydneckbathclub.org/",
+        "project_category": "Travel and Tourism",
+        "programming_language": "WordPress"
+    }
+]
