@@ -1,10 +1,10 @@
+import hashlib
+import http.client
 import json
 import sys
 import tempfile
 import threading
 import unittest
-import urllib.error
-import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 import server as rb  # noqa: E402
 
 
-class Task1Tests(unittest.TestCase):
+class RagBackendTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.data_dir = Path(self.tmp.name)
@@ -26,11 +26,47 @@ class Task1Tests(unittest.TestCase):
             "Head Office (Ahmedabad): 706, Indraprastha Corporate, Prahlad Nagar, Ahmedabad.",
             encoding="utf-8",
         )
+        (self.data_dir / "Website Projects.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "project_name": "Atal Hospitality",
+                        "project_site": "https://www.atalhospitality.com/",
+                        "project_category": "Travel and Tourism",
+                        "programming_language": "PHP",
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        (self.data_dir / "aliases.json").write_text(
+            json.dumps({"owner": ["ceo", "founder", "vishal"]}),
+            encoding="utf-8",
+        )
         self.idx = rb.CompanyIndex(self.data_dir)
         self.idx.ensure_fresh()
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
+
+    def test_tokenizer_and_stemmer(self) -> None:
+        self.assertEqual(rb.stem_word("branches"), "branch")
+        self.assertEqual(rb.stem_word("addresses"), "address")
+        self.assertEqual(rb.stem_word("companies"), "company")
+        toks = rb.tokenize("The branches and companies are in Ahmedabad")
+        self.assertEqual(toks, ["branch", "company", "ahmedabad"])
+
+    def test_bm25_search_relevance_and_empty_for_nonsense(self) -> None:
+        self.assertEqual(self.idx.search("xyzzyqwertyplugh"), [])
+        hits = self.idx.search("Vishal Shah CEO")
+        self.assertTrue(len(hits) > 0)
+        self.assertEqual(hits[0]["source"], "Leadership.txt")
+        # JSON project is indexed as a single self-contained chunk
+        proj_hits = self.idx.search("Atal Hospitality")
+        self.assertTrue(any("https://www.atalhospitality.com/" in h["text"] for h in proj_hits))
+        # Aliases from aliases.json work
+        alias_hits = self.idx.search("owner")
+        self.assertTrue(any(h["source"] == "Leadership.txt" for h in alias_hits))
 
     def test_word_boundary_prevents_substring_false_positives(self) -> None:
         self.assertFalse(rb.has_any_word("three happy usage", ("hr", "app", "usa")))
@@ -46,19 +82,14 @@ class Task1Tests(unittest.TestCase):
         ):
             self.assertEqual(rb.normalize_hinglish(sentence), sentence)
 
-    def test_search_returns_empty_for_nonsense(self) -> None:
-        self.assertEqual(self.idx.search("xyzzyqwertyplugh"), [])
-        hits = self.idx.search("Vishal Shah CEO")
-        self.assertTrue(len(hits) > 0)
-
     def test_no_context_branch_instructs_official_email(self) -> None:
         with patch.object(rb, "INDEX", self.idx):
             msgs = rb.build_rag_messages([{"role": "user", "content": "xyzzyqwertyplugh"}])
         sys_msg = msgs[0]["content"]
         self.assertIn("info@optimatrix.in", sys_msg)
-        self.assertIn("does not", sys_msg.lower().replace("do not", "does not"))
+        self.assertIn("not have", sys_msg.lower())
 
-    def test_session_memory_isolation_by_client_id(self) -> None:
+    def test_session_memory_isolation_and_caps(self) -> None:
         with rb.SESSION_LOCK:
             rb.SESSION_MEMORY.clear()
         s_a = [{"id": "c1", "title": "Secret A", "updated": 1000, "messages": [{"role": "user", "content": "Alpha"}]}]
@@ -67,49 +98,92 @@ class Task1Tests(unittest.TestCase):
         ord_b = rb.update_session_memory("client-b", "c2", [{"role": "user", "content": "Beta"}], s_b)
         self.assertEqual([s["title"] for s in ord_a], ["Secret A"])
         self.assertEqual([s["title"] for s in ord_b], ["Secret B"])
-        # No client_id -> no cross-session listing
         self.assertEqual(rb.update_session_memory(None, "c1", [{"role": "user", "content": "x"}], s_a), [])
 
-    def test_http_limits_and_faq_without_upstream(self) -> None:
+        # Verify 50-session cap
+        many = [{"id": f"s{i}", "title": f"T{i}", "updated": i, "messages": []} for i in range(60)]
+        capped = rb.update_session_memory("client-cap", None, [], many)
+        self.assertEqual(len(capped), rb.MAX_SESSIONS)
+        self.assertEqual(capped[0]["id"], "s10")
+
+    def test_cache_key_changes_when_index_version_changes(self) -> None:
+        v1 = self.idx.version
+        payload = {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
+        k1 = hashlib.sha256(json.dumps({"version": v1, "payload": payload}, sort_keys=True).encode()).hexdigest()
+        (self.data_dir / "Extra.txt").write_text("New company info", encoding="utf-8")
+        self.idx.ensure_fresh()
+        v2 = self.idx.version
+        k2 = hashlib.sha256(json.dumps({"version": v2, "payload": payload}, sort_keys=True).encode()).hexdigest()
+        self.assertNotEqual(v1, v2)
+        self.assertNotEqual(k1, k2)
+
+    def test_http_endpoints_limits_and_fast_paths_without_upstream(self) -> None:
         srv = ThreadingHTTPServer(("127.0.0.1", 0), rb.RagHandler)
         port = srv.server_address[1]
         t = threading.Thread(target=srv.serve_forever, daemon=True)
         t.start()
         try:
-            # 413 for > 64KB
-            big_body = json.dumps({"messages": [{"role": "user", "content": "a" * (65 * 1024)}]}).encode("utf-8")
-            req = urllib.request.Request(
-                f"http://127.0.0.1:{port}/v1/chat/completions",
-                data=big_body,
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with self.assertRaises(urllib.error.HTTPError) as ctx:
-                urllib.request.urlopen(req, timeout=5)
-            self.assertEqual(ctx.exception.code, 413)
+            # 1. GET /v1/models
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request("GET", "/v1/models")
+            r = conn.getresponse()
+            self.assertEqual(r.status, 200)
+            models_data = json.loads(r.read().decode("utf-8"))
+            self.assertEqual(models_data["data"][0]["id"], rb.DEFAULT_MODEL)
+            conn.close()
 
-            # 400 for invalid JSON
-            req2 = urllib.request.Request(
-                f"http://127.0.0.1:{port}/v1/chat/completions",
-                data=b"{bad json",
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with self.assertRaises(urllib.error.HTTPError) as ctx2:
-                urllib.request.urlopen(req2, timeout=5)
-            self.assertEqual(ctx2.exception.code, 400)
-
-            # FAQ fast path without calling urlopen
-            import http.client
-            faq_body = json.dumps({"messages": [{"role": "user", "content": "who is the CEO?"}], "stream": False})
-            with patch("urllib.request.urlopen", side_effect=AssertionError("Should not call llama-server")):
+            # 2. GET /health with llama down
+            with patch("urllib.request.urlopen", side_effect=OSError("down")):
                 conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-                conn.request("POST", "/v1/chat/completions", body=faq_body, headers={"Content-Type": "application/json"})
-                resp = conn.getresponse()
-                self.assertEqual(resp.status, 200)
-                data = json.loads(resp.read().decode("utf-8"))
-                self.assertIn("Vishal Shah", data["choices"][0]["message"]["content"])
+                conn.request("GET", "/health")
+                r = conn.getresponse()
+                self.assertEqual(r.status, 200)
+                health = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(health["llama"], "down")
                 conn.close()
+
+            # 3. 413 for > 64KB
+            big_body = json.dumps({"messages": [{"role": "user", "content": "a" * (65 * 1024)}]})
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request("POST", "/v1/chat/completions", body=big_body, headers={"Content-Type": "application/json"})
+            r = conn.getresponse()
+            r.read()
+            self.assertEqual(r.status, 413)
+            conn.close()
+
+            # 4. 400 for invalid JSON & non-list messages
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request("POST", "/v1/chat/completions", body="{bad json", headers={"Content-Type": "application/json"})
+            r = conn.getresponse()
+            r.read()
+            self.assertEqual(r.status, 400)
+            conn.close()
+
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request("POST", "/v1/chat/completions", body=json.dumps({"messages": "not-a-list"}), headers={"Content-Type": "application/json"})
+            r = conn.getresponse()
+            r.read()
+            self.assertEqual(r.status, 400)
+            conn.close()
+
+            # 5. FAQ & Project fast paths without calling llama-server
+            with patch("urllib.request.urlopen", side_effect=AssertionError("Should not call llama-server")):
+                for q, expected in (
+                    ("who is the CEO?", "Vishal Shah"),
+                    ("PHP ke projects dikhao", "Atal Hospitality"),
+                ):
+                    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                    conn.request(
+                        "POST",
+                        "/v1/chat/completions",
+                        body=json.dumps({"messages": [{"role": "user", "content": q}], "stream": False}),
+                        headers={"Content-Type": "application/json"},
+                    )
+                    r = conn.getresponse()
+                    self.assertEqual(r.status, 200)
+                    data = json.loads(r.read().decode("utf-8"))
+                    self.assertIn(expected, data["choices"][0]["message"]["content"])
+                    conn.close()
         finally:
             srv.shutdown()
             srv.server_close()

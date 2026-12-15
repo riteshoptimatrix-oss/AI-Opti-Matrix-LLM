@@ -17,7 +17,9 @@ import re
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+import uuid
 from collections import Counter, OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -37,6 +39,8 @@ COMPANY_DATA_DIR = (
     else BASE_DIR / "company_data"
 )
 LLAMA_CHAT_URL = os.environ.get("LLAMA_CHAT_URL", "http://127.0.0.1:1510/v1/chat/completions")
+DEFAULT_MODEL = os.environ.get("DEFAULT_MODEL", "Qwen_Qwen3-1.7B-Q4_K_M.gguf")
+ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
 HOST = os.environ.get("RAG_HOST", "127.0.0.1")
 PORT = int(os.environ.get("RAG_PORT", "2004"))
 
@@ -805,7 +809,7 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
     return "\n\n".join(sections) if sections else None
 
 
-def build_rag_messages(messages: list[dict[str, Any]]) -> list[dict[str, str]]:
+def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[list[dict[str, str]], list[str]]:
     user_msgs = [
         normalize_hinglish(str(m.get("content", "")))
         for m in messages
@@ -832,6 +836,7 @@ def build_rag_messages(messages: list[dict[str, Any]]) -> list[dict[str, str]]:
     head_phone = facts.get("head_office_phone", "")
 
     hits = INDEX.search(search_query)
+    hit_sources = list(dict.fromkeys(h["source"] for h in hits))
     if hits:
         context_blocks = "\n\n".join(
             f"[Source: {h['source']}]\n{h['text']}" for h in hits
@@ -863,14 +868,37 @@ def build_rag_messages(messages: list[dict[str, Any]]) -> list[dict[str, str]]:
         for m in messages[-MAX_HISTORY_MESSAGES:]
         if m.get("role") in {"user", "assistant"}
     ]
-    return [{"role": "system", "content": system_prompt}, *trimmed_history]
+    return [{"role": "system", "content": system_prompt}, *trimmed_history], hit_sources
+
+
+def build_rag_messages(messages: list[dict[str, Any]]) -> list[dict[str, str]]:
+    msgs, _ = build_rag_messages_with_sources(messages)
+    return msgs
+
+
+def check_llama_health(timeout: float = 2.0) -> str:
+    """Check llama-server reachability within `timeout` seconds."""
+    parsed = urllib.parse.urlsplit(LLAMA_CHAT_URL)
+    models_url = f"{parsed.scheme}://{parsed.netloc}/v1/models"
+    req = urllib.request.Request(models_url, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return "up" if 200 <= resp.status < 300 else "down"
+    except Exception:
+        return "down"
 
 
 class RagHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def _send_cors_headers(self) -> None:
-        self.send_header("Access-Control-Allow-Origin", "*")
+        if "*" in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", "*")
+        else:
+            origin = self.headers.get("Origin", "")
+            if origin and origin in ALLOWED_ORIGINS:
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 
@@ -896,6 +924,7 @@ class RagHandler(BaseHTTPRequestHandler):
                 200,
                 {
                     "status": "ok",
+                    "llama": check_llama_health(timeout=2.0),
                     "company_data_dir": str(COMPANY_DATA_DIR),
                     "files_indexed": INDEX.file_count,
                     "chunks_indexed": len(INDEX.chunks),
@@ -904,9 +933,48 @@ class RagHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if self.path == "/v1/models":
+            self._send_json(
+                200,
+                {
+                    "object": "list",
+                    "data": [
+                        {
+                            "id": DEFAULT_MODEL,
+                            "object": "model",
+                            "owned_by": "llamacpp",
+                        }
+                    ],
+                },
+            )
+            return
+
         self._send_json(404, {"error": "Not found"})
 
+    def _log_request(
+        self,
+        request_id: str,
+        route: str,
+        hits: list[str],
+        start_time: float,
+        upstream_status: int | None = None,
+    ) -> None:
+        latency_ms = round((time.perf_counter() - start_time) * 1000, 1)
+        logger.info(
+            json.dumps(
+                {
+                    "request_id": request_id,
+                    "route": route,
+                    "hits": hits,
+                    "latency_ms": latency_ms,
+                    "upstream_status": upstream_status,
+                }
+            )
+        )
+
     def do_POST(self) -> None:
+        request_id = uuid.uuid4().hex[:8]
+        start_time = time.perf_counter()
         if self.path != "/v1/chat/completions":
             self._send_json(404, {"error": "Not found"})
             return
@@ -918,11 +986,13 @@ class RagHandler(BaseHTTPRequestHandler):
             return
 
         if length < 0 or length > MAX_BODY_BYTES:
+            self.close_connection = True
             self._send_json(413, {"error": "Request body too large"})
             return
 
         raw_body = self.rfile.read(length)
         if len(raw_body) > MAX_BODY_BYTES:
+            self.close_connection = True
             self._send_json(413, {"error": "Request body too large"})
             return
 
@@ -949,14 +1019,25 @@ class RagHandler(BaseHTTPRequestHandler):
             sessions,
         )
 
-        fast_text = (
-            try_fast_memory_response(messages, str(chat_id) if chat_id is not None else None, ordered_sessions)
-            or try_fast_project_response(messages)
-            or try_fast_faq_response(messages)
+        model_name = str(payload.get("model") or DEFAULT_MODEL)
+        memory_text = try_fast_memory_response(
+            messages, str(chat_id) if chat_id is not None else None, ordered_sessions
         )
-        model_name = str(payload.get("model") or "Qwen_Qwen3-1.7B-Q4_K_M.gguf")
-        if fast_text is not None:
-            self._send_fast_response(fast_text, model_name, stream)
+        if memory_text is not None:
+            self._send_fast_response(memory_text, model_name, stream)
+            self._log_request(request_id, "memory", [], start_time, None)
+            return
+
+        project_text = try_fast_project_response(messages)
+        if project_text is not None:
+            self._send_fast_response(project_text, model_name, stream)
+            self._log_request(request_id, "project", [], start_time, None)
+            return
+
+        faq_text = try_fast_faq_response(messages)
+        if faq_text is not None:
+            self._send_fast_response(faq_text, model_name, stream)
+            self._log_request(request_id, "faq", [], start_time, None)
             return
 
         def _clamp_float(val: Any, default: float, lo: float, hi: float) -> float:
@@ -979,9 +1060,11 @@ class RagHandler(BaseHTTPRequestHandler):
         if isinstance(raw_kwargs, dict) and "enable_thinking" in raw_kwargs:
             enable_thinking = bool(raw_kwargs["enable_thinking"])
 
+        rag_messages, hit_sources = build_rag_messages_with_sources(messages)
+        route_label = "llm" if hit_sources else "no_context"
         upstream_payload = {
             "model": model_name,
-            "messages": build_rag_messages(messages),
+            "messages": rag_messages,
             "stream": stream,
             "temperature": _clamp_float(payload.get("temperature"), 0.2, 0.0, 1.0),
             "top_p": _clamp_float(payload.get("top_p"), 0.9, 1e-6, 1.0),
@@ -1002,6 +1085,7 @@ class RagHandler(BaseHTTPRequestHandler):
                 RESPONSE_CACHE.move_to_end(cache_key)
         if cached_text is not None:
             self._send_fast_response(cached_text, model_name, stream)
+            self._log_request(request_id, "cache", hit_sources, start_time, None)
             return
 
         req = urllib.request.Request(
@@ -1067,12 +1151,15 @@ class RagHandler(BaseHTTPRequestHandler):
                         self.wfile.write(body)
                     except (BrokenPipeError, ConnectionResetError):
                         logger.info("Client disconnected before receiving response")
+                self._log_request(request_id, route_label, hit_sources, start_time, resp.status)
         except urllib.error.HTTPError as exc:
             logger.warning("Upstream HTTP error: status=%s", exc.code)
             self._send_json(exc.code, {"error": "Upstream model server error"})
+            self._log_request(request_id, route_label, hit_sources, start_time, exc.code)
         except Exception:
             logger.exception("Unexpected error proxying to llama-server")
             self._send_json(502, {"error": "Upstream model server unavailable"})
+            self._log_request(request_id, route_label, hit_sources, start_time, 502)
 
     def _cache_put(self, key: str, value: str) -> None:
         with CACHE_LOCK:
@@ -1133,8 +1220,12 @@ class RagHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if not COMPANY_DATA_DIR.exists():
+        logger.warning("Company data directory does not exist: %s", COMPANY_DATA_DIR)
     COMPANY_DATA_DIR.mkdir(parents=True, exist_ok=True)
     INDEX.ensure_fresh()
+    if INDEX.file_count == 0:
+        logger.warning("Company data directory is empty (0 indexable files): %s", COMPANY_DATA_DIR)
     print(
         f"Company RAG backend listening on http://{HOST}:{PORT} "
         f"(files={INDEX.file_count}, chunks={len(INDEX.chunks)})",
