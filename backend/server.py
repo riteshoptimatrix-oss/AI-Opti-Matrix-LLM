@@ -41,6 +41,7 @@ COMPANY_DATA_DIR = (
 LLAMA_CHAT_URL = os.environ.get("LLAMA_CHAT_URL", "http://127.0.0.1:1510/v1/chat/completions")
 DEFAULT_MODEL = os.environ.get("DEFAULT_MODEL", "Qwen_Qwen3-1.7B-Q4_K_M.gguf")
 ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+ENABLE_FAQ_FAST_PATH = os.environ.get("ENABLE_FAQ_FAST_PATH", "false").lower() in ("1", "true", "yes")
 HOST = os.environ.get("RAG_HOST", "127.0.0.1")
 PORT = int(os.environ.get("RAG_PORT", "2004"))
 
@@ -845,13 +846,14 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             f"[Source: {h['source']}]\n{h['text']}" for h in hits
         )
         system_prompt = (
-            f"You are the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
+            f"You are the friendly, helpful AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             f"'You'/'your company' = {company_name}. "
+            "Respond naturally, warmly, and directly to what the user actually asked or said, adapting to their tone and context. "
             "Portfolio websites/apps are CLIENT PROJECTS, not services Opti Matrix operates. "
             f"For call/meeting bookings, refer to Sales {sales_phone} or {official_email}. "
-            f"Only share {hr_email} or {hr_phone} when asked about HR, jobs, or careers; for general/business/CEO inquiries use {official_email} or {head_phone}, and only include contact info when asked. "
+            f"Only share {hr_email} or {hr_phone} when asked about HR, jobs, or careers; for general/business/CEO inquiries use {official_email} or {head_phone}, and only include contact info when relevant. "
             "For travel/ticket bookings, clarify Opti Matrix is an IT company. "
-            "Answer concisely in English using ONLY facts, emails, phones, URLs, and addresses in Company Data below, with 1-2 emojis. "
+            "Answer concisely in English using ONLY facts, emails, phones, URLs, and addresses in Company Data below, with 1-2 natural emojis. "
             "Never invent details or use '[Insert ...]' placeholders.\n\n"
             f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
         )
@@ -1037,11 +1039,12 @@ class RagHandler(BaseHTTPRequestHandler):
             self._log_request(request_id, "project", [], start_time, None)
             return
 
-        faq_text = try_fast_faq_response(messages)
-        if faq_text is not None:
-            self._send_fast_response(faq_text, model_name, stream)
-            self._log_request(request_id, "faq", [], start_time, None)
-            return
+        if ENABLE_FAQ_FAST_PATH:
+            faq_text = try_fast_faq_response(messages)
+            if faq_text is not None:
+                self._send_fast_response(faq_text, model_name, stream)
+                self._log_request(request_id, "faq", [], start_time, None)
+                return
 
         def _clamp_float(val: Any, default: float, lo: float, hi: float) -> float:
             try:

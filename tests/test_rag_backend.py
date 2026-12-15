@@ -166,24 +166,34 @@ class RagBackendTests(unittest.TestCase):
             self.assertEqual(r.status, 400)
             conn.close()
 
-            # 5. FAQ & Project fast paths without calling llama-server
+            # 5. FAQ (when ENABLE_FAQ_FAST_PATH=True) & Project fast paths without calling llama-server
             with patch("urllib.request.urlopen", side_effect=AssertionError("Should not call llama-server")):
-                for q, expected in (
-                    ("who is the CEO?", "Vishal Shah"),
-                    ("PHP ke projects dikhao", "Atal Hospitality"),
-                ):
+                with patch.object(rb, "ENABLE_FAQ_FAST_PATH", True):
                     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
                     conn.request(
                         "POST",
                         "/v1/chat/completions",
-                        body=json.dumps({"messages": [{"role": "user", "content": q}], "stream": False}),
+                        body=json.dumps({"messages": [{"role": "user", "content": "who is the CEO?"}], "stream": False}),
                         headers={"Content-Type": "application/json"},
                     )
                     r = conn.getresponse()
                     self.assertEqual(r.status, 200)
                     data = json.loads(r.read().decode("utf-8"))
-                    self.assertIn(expected, data["choices"][0]["message"]["content"])
+                    self.assertIn("Vishal Shah", data["choices"][0]["message"]["content"])
                     conn.close()
+
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn.request(
+                    "POST",
+                    "/v1/chat/completions",
+                    body=json.dumps({"messages": [{"role": "user", "content": "PHP ke projects dikhao"}], "stream": False}),
+                    headers={"Content-Type": "application/json"},
+                )
+                r = conn.getresponse()
+                self.assertEqual(r.status, 200)
+                data = json.loads(r.read().decode("utf-8"))
+                self.assertIn("Atal Hospitality", data["choices"][0]["message"]["content"])
+                conn.close()
         finally:
             srv.shutdown()
             srv.server_close()
