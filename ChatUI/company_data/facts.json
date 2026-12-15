@@ -1,0 +1,102 @@
+{
+  "company_name": "Opti Matrix Solutions",
+  "official_email": "info@optimatrix.in",
+  "hr_email": "hr@optiinfo.com",
+  "head_office_phone": "+91 81283 61116",
+  "sales_phone": "+91 75750 58824",
+  "hr_phone": "+91 99792 61116",
+  "offices": [
+    {
+      "key": "head_office",
+      "keywords": ["head office", "ahmedabad", "main office"],
+      "heading": "Opti Matrix Solutions — Head Office (Ahmedabad)",
+      "short_label": "Head Office (Ahmedabad, India)",
+      "address": "706, Indraprastha Corporate, Corporate Road, Opp. Shell Petrol Pump, Prahlad Nagar, Ahmedabad, Gujarat 380015",
+      "phone_label": "Head Office Phone",
+      "phone": "+91 81283 61116",
+      "include_sales_hr": true
+    },
+    {
+      "key": "bhuj",
+      "keywords": ["bhuj"],
+      "heading": "Opti Matrix Solutions — Bhuj Branch",
+      "short_label": "Bhuj Branch (India)",
+      "address": "207, Merry Rajaram Complex, Hospital Road, Vijay Nagar, Bhuj, Gujarat 370001",
+      "phone_label": "Phone / Sales",
+      "phone": "+91 75750 58824",
+      "include_sales_hr": false
+    },
+    {
+      "key": "usa",
+      "keywords": ["usa", "united states", "jersey", "jersey city"],
+      "heading": "Opti Matrix Solutions — USA Office",
+      "short_label": "USA Office",
+      "address": "79 Columbia Ave, Apt 3, Jersey City, NJ 07307, United States",
+      "phone_label": "USA Phone",
+      "phone": "+1 516 499 3880",
+      "include_sales_hr": false
+    },
+    {
+      "key": "south_africa",
+      "keywords": ["south africa", "pretoria"],
+      "heading": "Opti Matrix Solutions — South Africa Office",
+      "short_label": "South Africa Office",
+      "address": "325 Esseln Street, Pretoria 0002, South Africa",
+      "phone_label": "South Africa Phone",
+      "phone": "+27 12 34 33 515",
+      "include_sales_hr": false
+    }
+  ],
+  "ceo": {
+    "name": "Vishal Shah",
+    "title": "Founder & CEO",
+    "experience_since": "2007",
+    "projects_delivered": "500+",
+    "linkedin_url": "https://in.linkedin.com/in/shahvishal4u"
+  },
+  "payment_terms": [
+    "No, you do **not** have to pay 100% upfront.",
+    "We follow a transparent **milestone-based payment structure**: an initial deposit to kick off the project, followed by scheduled payments tied to deliverable phases (design approval, beta release, final launch).",
+    "📋 All development costs are clearly outlined in your proposal. Third-party expenses (domain, hosting, external APIs) are discussed upfront and typically managed directly by the client."
+  ],
+  "social_links": [
+    { "icon": "📸", "label": "Instagram", "url": "https://www.instagram.com/optiinfo", "handle": "@optiinfo" },
+    { "icon": "📘", "label": "Facebook", "url": "https://www.facebook.com/OptiMatrix", "handle": "" },
+    { "icon": "🐦", "label": "Twitter / X", "url": "https://twitter.com/optiinfo", "handle": "@optiinfo" },
+    { "icon": "💼", "label": "LinkedIn", "url": "https://www.linkedin.com/company/opti-matrix", "handle": "" },
+    { "icon": "▶️", "label": "YouTube", "url": "https://www.youtube.com/@OptiMatrix", "handle": "" },
+    { "icon": "📌", "label": "Pinterest", "url": "https://www.pinterest.com/optiinfo", "handle": "" }
+  ],
+  "portfolio": {
+    "web_url": "https://www.optimatrix.in/portfolio",
+    "app_url": "https://www.optiinfo.com/app-portfolio",
+    "tech_filters": {
+      "php": "PHP",
+      "wordpress": "WordPress",
+      "html5": "HTML5",
+      "html": "HTML5",
+      "vue.js": "Vue.js",
+      "vuejs": "Vue.js",
+      "vue": "Vue.js"
+    },
+    "cat_filters": {
+      "ecommerce": "eCommerce Website",
+      "e-commerce": "eCommerce Website",
+      "corporate": "Corporate Website",
+      "travel": "Travel and Tourism",
+      "tourism": "Travel and Tourism",
+      "education": "Education",
+      "healthcare": "Healthcare",
+      "medical": "Healthcare",
+      "real estate": "Real Estate",
+      "realestate": "Real Estate",
+      "property": "Real Estate",
+      "manufacturer": "Manufacturer Industrial",
+      "industrial": "Manufacturer Industrial",
+      "cargo": "Cargo And Courier Services",
+      "courier": "Cargo And Courier Services",
+      "religious": "Religious",
+      "community": "Religious and Communities"
+    }
+  }
+}
