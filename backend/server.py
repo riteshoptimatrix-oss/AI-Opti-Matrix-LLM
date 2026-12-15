@@ -34,8 +34,8 @@ PORT = int(os.environ.get("RAG_PORT", "8001"))
 
 CHUNK_MAX_CHARS = 1200
 CHUNK_OVERLAP_CHARS = 100
-TOP_K = 3
-MAX_CONTEXT_CHARS = 1600
+TOP_K = 2
+MAX_CONTEXT_CHARS = 1150
 MAX_HISTORY_MESSAGES = 4
 
 STOPWORDS = {
@@ -329,6 +329,8 @@ class CompanyIndex:
 INDEX = CompanyIndex(COMPANY_DATA_DIR)
 SESSION_LOCK = threading.Lock()
 SESSION_MEMORY: dict[str, dict[str, Any]] = {}
+CACHE_LOCK = threading.Lock()
+RESPONSE_CACHE: dict[tuple[Any, ...], str] = {}
 
 
 def update_session_memory(chat_id: str | None, messages: list[dict[str, Any]], sessions: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
@@ -721,20 +723,14 @@ def build_rag_messages(messages: list[dict[str, Any]]) -> list[dict[str, str]]:
             f"[Source: {h['source']}]\n{h['text']}" for h in hits
         )
         system_prompt = (
-            "You are the official AI Assistant of Opti Matrix Solutions (an IT, Web, and Mobile App Development company). "
-            "When the user says 'you' or 'your company', they mean Opti Matrix Solutions. "
-            "If asked who you are, introduce yourself as the AI Assistant of Opti Matrix Solutions. "
-            "IMPORTANT: Websites/apps in Portfolio or Website Projects (such as travel, taxi, eCommerce, or real estate sites) "
-            "are CLIENT PROJECTS built by Opti Matrix, NOT services operated by Opti Matrix. "
-            "You are an informational assistant ONLY — you CANNOT make bookings, reservations, orders, or live transactions. "
-            "If asked to book something, politely say you cannot perform bookings (and mention that Opti Matrix is an IT/software development company; share Sales +91 75750 58824 or info@optimatrix.in if they want to build a booking website/app). "
-            "Answer concisely, directly, and professionally in English using ONLY the facts, "
-            "emails, phone numbers, URLs, and addresses in Company Data below. "
-            "Keep answers brief and well-structured with 1-2 relevant emojis. "
-            "NEVER invent details or use placeholders like '[Insert ...]'. "
-            "If a specific detail is not in Company Data, say so clearly.\n\n"
-            f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ===\n\n"
-            "CRITICAL: Respond in clear, concise English only."
+            "You are the official AI Assistant of Opti Matrix Solutions (IT, Web & Mobile App Development). "
+            "'You'/'your company' = Opti Matrix Solutions. "
+            "Portfolio websites/apps are CLIENT PROJECTS, not services Opti Matrix operates. "
+            "For call/meeting bookings, refer to Sales +91 75750 58824 or info@optimatrix.in. "
+            "For travel/ticket bookings, clarify Opti Matrix is an IT company. "
+            "Answer concisely in English using ONLY facts, emails, phones, URLs, and addresses in Company Data below, with 1-2 emojis. "
+            "Never invent details or use '[Insert ...]' placeholders.\n\n"
+            f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
         )
     else:
         system_prompt = (
@@ -817,49 +813,23 @@ class RagHandler(BaseHTTPRequestHandler):
             or try_fast_project_response(messages)
         )
         if fast_text is not None:
-            model_name = payload.get("model", "Qwen_Qwen3-1.7B-Q4_K_M.gguf")
-            if stream:
-                self.send_response(200)
-                self._send_cors_headers()
-                self.send_header("Content-Type", "text/event-stream")
-                self.send_header("Cache-Control", "no-cache")
-                self.send_header("Connection", "close")
-                self.end_headers()
-                chunk_size = 180
-                for i in range(0, len(fast_text), chunk_size):
-                    piece = fast_text[i : i + chunk_size]
-                    sse = {
-                        "id": "chatcmpl-fast-projects",
-                        "object": "chat.completion.chunk",
-                        "model": model_name,
-                        "choices": [{"index": 0, "delta": {"content": piece}, "finish_reason": None}],
-                    }
-                    self.wfile.write(f"data: {json.dumps(sse)}\n\n".encode("utf-8"))
-                    self.wfile.flush()
-                done_sse = {
-                    "id": "chatcmpl-fast-projects",
-                    "object": "chat.completion.chunk",
-                    "model": model_name,
-                    "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
-                }
-                self.wfile.write(f"data: {json.dumps(done_sse)}\n\ndata: [DONE]\n\n".encode("utf-8"))
-                self.wfile.flush()
-            else:
-                self._send_json(
-                    200,
-                    {
-                        "id": "chatcmpl-fast-projects",
-                        "object": "chat.completion",
-                        "model": model_name,
-                        "choices": [
-                            {
-                                "index": 0,
-                                "message": {"role": "assistant", "content": fast_text},
-                                "finish_reason": "stop",
-                            }
-                        ],
-                    },
-                )
+            self._send_fast_response(fast_text, payload.get("model", "Qwen_Qwen3-1.7B-Q4_K_M.gguf"), stream)
+            return
+
+        user_msgs = [
+            normalize_hinglish(str(m.get("content", ""))).lower().strip()
+            for m in messages
+            if m.get("role") == "user"
+        ]
+        cache_key = (
+            INDEX._signature,
+            user_msgs[-1] if user_msgs else "",
+            user_msgs[-2] if len(user_msgs) >= 2 and len((user_msgs[-1] if user_msgs else "").split()) <= 8 else "",
+        )
+        with CACHE_LOCK:
+            cached_text = RESPONSE_CACHE.get(cache_key)
+        if cached_text is not None:
+            self._send_fast_response(cached_text, payload.get("model", "Qwen_Qwen3-1.7B-Q4_K_M.gguf"), stream)
             return
 
         upstream_payload = {
@@ -869,7 +839,7 @@ class RagHandler(BaseHTTPRequestHandler):
             "temperature": payload.get("temperature", 0.2),
             "top_p": payload.get("top_p", 0.9),
             "repeat_penalty": payload.get("repeat_penalty", 1.1),
-            "max_tokens": payload.get("max_tokens", 280),
+            "max_tokens": payload.get("max_tokens", 220),
             "chat_template_kwargs": payload.get(
                 "chat_template_kwargs", {"enable_thinking": False}
             ),
@@ -895,6 +865,7 @@ class RagHandler(BaseHTTPRequestHandler):
                     self.send_header("Cache-Control", "no-cache")
                     self.send_header("Connection", "close")
                     self.end_headers()
+                    collected: list[str] = []
                     while True:
                         line = resp.readline()
                         if not line:
@@ -902,8 +873,32 @@ class RagHandler(BaseHTTPRequestHandler):
                         self.wfile.write(line)
                         if line in (b"\n", b"\r\n"):
                             self.wfile.flush()
+                        if line.startswith(b"data:"):
+                            raw_p = line[5:].strip()
+                            if raw_p and raw_p != b"[DONE]":
+                                try:
+                                    delta = json.loads(raw_p).get("choices", [{}])[0].get("delta", {}).get("content")
+                                    if isinstance(delta, str):
+                                        collected.append(delta)
+                                except Exception:
+                                    pass
+                    full_reply = "".join(collected).strip()
+                    if full_reply:
+                        with CACHE_LOCK:
+                            if len(RESPONSE_CACHE) > 200:
+                                RESPONSE_CACHE.clear()
+                            RESPONSE_CACHE[cache_key] = full_reply
                 else:
                     body = resp.read()
+                    try:
+                        full_reply = json.loads(body.decode("utf-8")).get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+                        if full_reply:
+                            with CACHE_LOCK:
+                                if len(RESPONSE_CACHE) > 200:
+                                    RESPONSE_CACHE.clear()
+                                RESPONSE_CACHE[cache_key] = full_reply
+                    except Exception:
+                        pass
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
                     self.wfile.write(body)
@@ -912,6 +907,50 @@ class RagHandler(BaseHTTPRequestHandler):
             self._send_json(exc.code, {"error": err_body})
         except Exception as exc:
             self._send_json(502, {"error": f"Upstream llama-server error: {exc}"})
+
+    def _send_fast_response(self, text: str, model_name: str, stream: bool) -> None:
+        if stream:
+            self.send_response(200)
+            self._send_cors_headers()
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            chunk_size = 180
+            for i in range(0, len(text), chunk_size):
+                piece = text[i : i + chunk_size]
+                sse = {
+                    "id": "chatcmpl-fast",
+                    "object": "chat.completion.chunk",
+                    "model": model_name,
+                    "choices": [{"index": 0, "delta": {"content": piece}, "finish_reason": None}],
+                }
+                self.wfile.write(f"data: {json.dumps(sse)}\n\n".encode("utf-8"))
+                self.wfile.flush()
+            done_sse = {
+                "id": "chatcmpl-fast",
+                "object": "chat.completion.chunk",
+                "model": model_name,
+                "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+            }
+            self.wfile.write(f"data: {json.dumps(done_sse)}\n\ndata: [DONE]\n\n".encode("utf-8"))
+            self.wfile.flush()
+        else:
+            self._send_json(
+                200,
+                {
+                    "id": "chatcmpl-fast",
+                    "object": "chat.completion",
+                    "model": model_name,
+                    "choices": [
+                        {
+                            "index": 0,
+                            "message": {"role": "assistant", "content": text},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                },
+            )
 
     def log_message(self, format: str, *args: Any) -> None:
         print(f"[RAG] {self.address_string()} - {format % args}", flush=True)
