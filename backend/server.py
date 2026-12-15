@@ -35,7 +35,7 @@ PORT = int(os.environ.get("RAG_PORT", "8001"))
 CHUNK_MAX_CHARS = 1200
 CHUNK_OVERLAP_CHARS = 100
 TOP_K = 2
-MAX_CONTEXT_CHARS = 1900
+MAX_CONTEXT_CHARS = 1400
 MAX_HISTORY_MESSAGES = 4
 
 STOPWORDS = {
@@ -556,7 +556,8 @@ def try_fast_project_response(messages: list[dict[str, Any]]) -> str | None:
         w in user_query
         for w in ("project", "projects", "portfolio", "eportfolio", "website", "websites", "app", "apps")
     )
-    asks_list = any(
+    asks_app_only = any(w in user_query for w in ("mobile app", "mobile application", "app project", "apps")) and "web" not in user_query
+    asks_list = asks_app_only or any(
         w in user_query
         for w in (
             "all", "list", "show", "send", "what ", "built", "developed",
@@ -595,6 +596,20 @@ def try_fast_project_response(messages: list[dict[str, Any]]) -> str | None:
                 parts.append("\n🔗 **Full Portfolio:** [https://www.optimatrix.in/portfolio](https://www.optimatrix.in/portfolio)")
                 return "\n".join(parts)
         return None
+
+    if asks_app_only and app_file.exists():
+        try:
+            app_projects = json.loads(app_file.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(app_projects, list) and app_projects:
+                parts.append(f"### 📱 Mobile App Projects ({len(app_projects)})")
+                for idx, p in enumerate(app_projects, 1):
+                    name = str(p.get("project_name") or "Untitled").strip()
+                    cat = str(p.get("project_category") or "").strip()
+                    parts.append(f"{idx}. **{name}**" + (f" — *{cat}*" if cat else ""))
+                parts.append("\n🔗 **App Portfolio:** [https://www.optiinfo.com/app-portfolio](https://www.optiinfo.com/app-portfolio)")
+                return "\n".join(parts)
+        except Exception:
+            pass
 
     parts.append("Here is the complete list of **Opti Matrix Solutions** projects 🚀✨\n")
 
