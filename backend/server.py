@@ -52,7 +52,11 @@ SYNONYMS = {
     "location": ["contact", "details", "offices", "addresses", "locations", "branch", "ahmedabad", "bhuj"],
     "address": ["contact", "details", "offices", "addresses", "locations", "branch"],
     "office": ["contact", "details", "offices", "addresses", "locations", "branch"],
-    "branch": ["contact", "details", "offices", "addresses", "locations"],
+    "branch": ["contact", "details", "offices", "addresses", "locations", "ahmedabad", "bhuj", "usa", "south", "africa"],
+    "branches": ["contact", "details", "offices", "addresses", "locations", "ahmedabad", "bhuj", "usa", "south", "africa"],
+    "start": ["company", "history", "2010", "2011", "founded", "began"],
+    "started": ["company", "history", "2010", "2011", "founded", "began"],
+    "when": ["company", "history", "2010", "2011", "founded", "began"],
     "where": ["contact", "details", "offices", "addresses", "locations"],
     "kahan": ["contact", "details", "offices", "addresses", "locations"],
     "kidhar": ["contact", "details", "offices", "addresses", "locations"],
@@ -289,6 +293,8 @@ class CompanyIndex:
                 dl = self.doc_lens[idx] or 1
                 score = 0.0
                 source_lower = self.chunks[idx]["source"].lower()
+                if source_lower == "contact details.txt" and any(t in q_tokens for t in ("branch", "office", "location", "address", "contact", "phone", "email", "number")):
+                    score += 5.0
                 for term in q_tokens:
                     if term in source_lower:
                         score += 2.0
@@ -478,7 +484,10 @@ HINGLISH_REPLACEMENTS = [
     (r"\b(kon|kaun)\s+(hai|ho)\b", "who is"),
     (r"\b(kahan|kidhar)\s+(hai|he|hain)\b", "where is location address"),
     (r"\b(de|do|dena|bata|batao|dikhao|dikha)\b", "show"),
-    (r"\b(apna|apni|apne|tumhara|aapka)\b", "your company"),
+    (r"\b(apna|apni|apne|tumhara|tumhari|aapka|aapki)\b", "your company"),
+    (r"\b(kab)\b", "when started founded"),
+    (r"\b(unhone|inhone)\b", "they"),
+    (r"\b(koi)\b", "any"),
     (r"\b(kitne|kitna)\b", "how many"),
     (r"\b(sare|saare|sabhi|sab)\b", "all"),
     (r"\b(paisa|kharcha|charge|fees)\b", "payment pricing cost"),
@@ -715,9 +724,13 @@ def build_rag_messages(messages: list[dict[str, Any]]) -> list[dict[str, str]]:
     ]
     current_query = user_msgs[-1] if user_msgs else ""
     prev_query = user_msgs[-2] if len(user_msgs) >= 2 else ""
-    is_followup = bool(
-        re.search(r"\b(he|his|him|she|her|they|their|it|its|that|this|those|them|uska|uski|unke|iska|iski|aur)\b", current_query.lower())
-        or len(current_query.split()) <= 4
+    has_topic = any(
+        w in current_query.lower()
+        for w in ("branch", "office", "location", "address", "owner", "ceo", "founder", "payment", "project", "website", "history", "contact", "email", "hr", "social")
+    )
+    is_followup = (not has_topic) and bool(
+        re.search(r"\b(he|his|him|she|her|they|their|it|its|that|this|those|them|uska|uski|unke|iska|iski)\b", current_query.lower())
+        or len(current_query.split()) <= 3
     )
     search_query = f"{prev_query} {current_query}".strip() if is_followup and prev_query else current_query
 
