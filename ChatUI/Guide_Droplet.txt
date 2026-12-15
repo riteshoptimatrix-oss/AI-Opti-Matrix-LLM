@@ -1,0 +1,206 @@
+================================================================================
+  OPTI MATRIX LLM — DIGITALOCEAN DROPLET DEPLOYMENT GUIDE (UBUNTU 22.04 / 24.04)
+================================================================================
+
+This guide explains how to deploy the complete Opti Matrix LLM project
+(llama.cpp + Qwen3-1.7B + Python RAG Backend + ChatUI) on a DigitalOcean Droplet.
+
+--------------------------------------------------------------------------------
+1. RECOMMENDED DROPLET SPECIFICATIONS
+--------------------------------------------------------------------------------
+- OS          : Ubuntu 24.04 LTS (or 22.04 LTS) x64
+- CPU / RAM   : Minimum 2 vCPU / 4 GB RAM
+                Recommended 4 vCPU / 8 GB RAM (faster CPU token generation)
+- Storage     : 25 GB+ SSD (Model is ~1.2 GB + llama.cpp build ~1 GB)
+
+--------------------------------------------------------------------------------
+2. CONNECT TO DROPLET & INSTALL SYSTEM PACKAGES
+--------------------------------------------------------------------------------
+SSH into your Droplet:
+  ssh root@YOUR_DROPLET_IP
+
+Update system and install required tools:
+  apt update && apt upgrade -y
+  apt install -y git curl python3 build-essential cmake libcurl4-openssl-dev nginx ufw
+
+Configure firewall (keep 8080 and 8001 internal, expose only SSH & HTTP/HTTPS):
+  ufw allow OpenSSH
+  ufw allow 'Nginx Full'
+  ufw --force enable
+
+--------------------------------------------------------------------------------
+3. CLONE THE PROJECT FROM GITHUB
+--------------------------------------------------------------------------------
+  cd /opt
+  git clone https://github.com/riteshoptimatrix-oss/AI-Opti-Matrix-LLM.git
+  cd /opt/AI-Opti-Matrix-LLM
+
+--------------------------------------------------------------------------------
+4. DOWNLOAD THE QWEN3-1.7B GGUF MODEL
+--------------------------------------------------------------------------------
+(Model files are excluded from GitHub via .gitignore, so download on the server:)
+  curl -L -o "Qwen_Qwen3-1.7B-Q4_K_M.gguf" "https://huggingface.co/bartowski/Qwen_Qwen3-1.7B-GGUF/resolve/main/Qwen_Qwen3-1.7B-Q4_K_M.gguf"
+
+Verify file size (should be ~1.2 GB / ~1282439584 bytes):
+  ls -lh Qwen_Qwen3-1.7B-Q4_K_M.gguf
+
+--------------------------------------------------------------------------------
+5. BUILD LLAMA-SERVER FOR LINUX
+--------------------------------------------------------------------------------
+Clone and compile llama-server from official llama.cpp:
+  cd /opt
+  git clone https://github.com/ggml-org/llama.cpp.git
+  cd llama.cpp
+  cmake -B build -DLLAMA_CURL=OFF
+  cmake --build build --target llama-server -j$(nproc)
+
+Copy the compiled binary into your project folder:
+  cp /opt/llama.cpp/build/bin/llama-server /opt/AI-Opti-Matrix-LLM/llama-server
+  chmod +x /opt/AI-Opti-Matrix-LLM/llama-server
+
+(If shared libraries like libllama.so / libggml*.so are created in build/bin/,
+ copy them too or run ldconfig:)
+  cp -n /opt/llama.cpp/build/bin/*.so* /usr/local/lib/ 2>/dev/null || true
+  ldconfig
+
+Test llama-server version:
+  cd /opt/AI-Opti-Matrix-LLM
+  ./llama-server --version
+
+--------------------------------------------------------------------------------
+6. UPDATE API_URL IN ChatUI/index.html FOR PRODUCTION
+--------------------------------------------------------------------------------
+Locally, ChatUI/index.html calls "http://localhost:8001/v1/chat/completions".
+On a Droplet behind Nginx, change that line in /opt/AI-Opti-Matrix-LLM/ChatUI/index.html
+to a relative path so it works on any domain or Droplet IP:
+
+  Find:
+    const API_URL = "http://localhost:8001/v1/chat/completions";
+  Replace with:
+    const API_URL = "/v1/chat/completions";
+
+Quick command to update it automatically:
+  sed -i 's|http://localhost:8001/v1/chat/completions|/v1/chat/completions|g' /opt/AI-Opti-Matrix-LLM/ChatUI/index.html
+
+--------------------------------------------------------------------------------
+7. CREATE SYSTEMD SERVICES (AUTO-START & AUTO-RESTART)
+--------------------------------------------------------------------------------
+7A. Create LLM Server service (/etc/systemd/system/optimatrix-llm.service):
+
+cat <<'EOF' > /etc/systemd/system/optimatrix-llm.service
+[Unit]
+Description=Opti Matrix llama.cpp Server (Qwen3-1.7B)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/AI-Opti-Matrix-LLM
+ExecStart=/opt/AI-Opti-Matrix-LLM/llama-server -m /opt/AI-Opti-Matrix-LLM/Qwen_Qwen3-1.7B-Q4_K_M.gguf -c 2048 -np 1 --port 8080
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+7B. Create Python RAG Backend service (/etc/systemd/system/optimatrix-rag.service):
+
+cat <<'EOF' > /etc/systemd/system/optimatrix-rag.service
+[Unit]
+Description=Opti Matrix Python RAG Backend
+After=network.target optimatrix-llm.service
+Requires=optimatrix-llm.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/AI-Opti-Matrix-LLM
+ExecStart=/usr/bin/python3 /opt/AI-Opti-Matrix-LLM/backend/server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+Enable and start both services:
+  systemctl daemon-reload
+  systemctl enable --now optimatrix-llm
+  systemctl enable --now optimatrix-rag
+
+Check service status:
+  systemctl status optimatrix-llm --no-pager
+  systemctl status optimatrix-rag --no-pager
+
+--------------------------------------------------------------------------------
+8. CONFIGURE NGINX REVERSE PROXY (PORT 80 + STREAMING SUPPORT)
+--------------------------------------------------------------------------------
+Create /etc/nginx/sites-available/optimatrix-ai:
+
+cat <<'EOF' > /etc/nginx/sites-available/optimatrix-ai
+server {
+    listen 80;
+    server_name _;
+
+    root /opt/AI-Opti-Matrix-LLM/ChatUI;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /v1/ {
+        proxy_pass http://127.0.0.1:8001;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+
+        # Required for real-time SSE streaming
+        proxy_buffering off;
+        proxy_cache off;
+        chunked_transfer_encoding on;
+        proxy_read_timeout 300s;
+    }
+
+    location /health {
+        proxy_pass http://127.0.0.1:8001/health;
+    }
+}
+EOF
+
+Enable site and reload Nginx:
+  ln -sf /etc/nginx/sites-available/optimatrix-ai /etc/nginx/sites-enabled/optimatrix-ai
+  rm -f /etc/nginx/sites-enabled/default
+  nginx -t && systemctl reload nginx
+
+Now open in your browser:
+  http://YOUR_DROPLET_IP/
+
+--------------------------------------------------------------------------------
+9. OPTIONAL: ENABLE FREE HTTPS (SSL) WITH A DOMAIN
+--------------------------------------------------------------------------------
+If you point a domain (e.g. ai.optimatrix.in) to YOUR_DROPLET_IP:
+  1. Replace "server_name _;" with "server_name ai.optimatrix.in;" in
+     /etc/nginx/sites-available/optimatrix-ai and reload nginx.
+  2. Install Certbot and issue SSL certificate:
+     apt install -y certbot python3-certbot-nginx
+     certbot --nginx -d ai.optimatrix.in
+
+--------------------------------------------------------------------------------
+10. VERIFY & MAINTAIN
+--------------------------------------------------------------------------------
+Verify local endpoints on the Droplet:
+  curl http://127.0.0.1:8080/v1/models
+  curl http://127.0.0.1:8001/health
+
+View live logs:
+  journalctl -u optimatrix-llm -f
+  journalctl -u optimatrix-rag -f
+
+Update company_data or code from GitHub later:
+  cd /opt/AI-Opti-Matrix-LLM
+  git pull origin main
+  systemctl restart optimatrix-rag
+
+(Note: If you only edit files inside ChatUI/company_data/, the RAG backend
+ automatically detects changes and re-indexes on the next chat request.)
+================================================================================
