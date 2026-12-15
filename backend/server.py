@@ -34,8 +34,8 @@ PORT = int(os.environ.get("RAG_PORT", "8001"))
 
 CHUNK_MAX_CHARS = 1200
 CHUNK_OVERLAP_CHARS = 100
-TOP_K = 2
-MAX_CONTEXT_CHARS = 1150
+TOP_K = 3
+MAX_CONTEXT_CHARS = 1250
 MAX_HISTORY_MESSAGES = 4
 
 STOPWORDS = {
@@ -63,8 +63,8 @@ SYNONYMS = {
     "service": ["website", "mobile", "app", "development", "portfolio", "solutions"],
     "provide": ["website", "mobile", "app", "development", "solutions"],
     "providing": ["website", "mobile", "app", "development", "solutions"],
-    "owner": ["ceo", "founder", "leadership"],
-    "boss": ["ceo", "founder", "leadership"],
+    "owner": ["ceo", "founder", "leadership", "vishal", "shah"],
+    "boss": ["ceo", "founder", "leadership", "vishal", "shah"],
     "founder": ["ceo", "leadership", "vishal"],
     "price": ["quotation", "payment", "terms"],
     "cost": ["quotation", "payment", "terms"],
@@ -715,7 +715,11 @@ def build_rag_messages(messages: list[dict[str, Any]]) -> list[dict[str, str]]:
     ]
     current_query = user_msgs[-1] if user_msgs else ""
     prev_query = user_msgs[-2] if len(user_msgs) >= 2 else ""
-    search_query = f"{prev_query} {current_query}".strip() if len(current_query.split()) <= 8 and prev_query else current_query
+    is_followup = bool(
+        re.search(r"\b(he|his|him|she|her|they|their|it|its|that|this|those|them|uska|uski|unke|iska|iski|aur)\b", current_query.lower())
+        or len(current_query.split()) <= 4
+    )
+    search_query = f"{prev_query} {current_query}".strip() if is_followup and prev_query else current_query
 
     hits = INDEX.search(search_query)
     if hits:
