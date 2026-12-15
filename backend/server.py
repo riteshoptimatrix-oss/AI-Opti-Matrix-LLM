@@ -752,9 +752,12 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
 
     sections: list[str] = []
 
-    # 1. Contact & Office Locations (with specific branch filtering)
-    office_keywords = [kw for o in offices for kw in o.get("keywords", [])]
-    if has_any_word(user_query, ("location", "locations", "address", "addresses", "office", "offices", "branch", "branches", "contact", "phone", "number", "email", "hr", "join", "job", *office_keywords)):
+    # 1. Contact & Office Locations (only on explicit contact/location/address queries, not casual mentions like "ahmedabad me aata hu kal")
+    asks_contact_or_location = has_any_word(
+        user_query,
+        ("location", "locations", "address", "addresses", "office", "offices", "branch", "branches", "contact", "phone", "number", "email", "hr", "join", "job"),
+    )
+    if asks_contact_or_location:
         matched_office = next((o for o in offices if has_any_word(user_query, o.get("keywords", []))), None)
         if matched_office:
             lines = [
