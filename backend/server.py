@@ -746,6 +746,7 @@ def build_rag_messages(messages: list[dict[str, Any]]) -> list[dict[str, str]]:
             "'You'/'your company' = Opti Matrix Solutions. "
             "Portfolio websites/apps are CLIENT PROJECTS, not services Opti Matrix operates. "
             "For call/meeting bookings, refer to Sales +91 75750 58824 or info@optimatrix.in. "
+            "Only share hr@optiinfo.com or +91 99792 61116 when asked about HR, jobs, or careers; for general/business/CEO inquiries use info@optimatrix.in or +91 81283 61116, and only include contact info when asked. "
             "For travel/ticket bookings, clarify Opti Matrix is an IT company. "
             "Answer concisely in English using ONLY facts, emails, phones, URLs, and addresses in Company Data below, with 1-2 emojis. "
             "Never invent details or use '[Insert ...]' placeholders.\n\n"
