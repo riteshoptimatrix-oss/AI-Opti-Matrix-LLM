@@ -753,6 +753,15 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
 
     sections: list[str] = []
 
+    # 0. Greetings & Identity (only if no deeper topic is asked)
+    is_greeting = has_any_word(user_query, ("hi", "hii", "hello", "hey", "namaste", "good morning", "good evening", "good afternoon"))
+    is_identity = has_any_word(user_query, ("who are you", "what are you", "introduce yourself"))
+    if is_identity or (is_greeting and len(user_query.split()) <= 4):
+        return (
+            f"Hello! 👋 I'm the official AI Assistant of **{company_name}**.\n\n"
+            "I can help you with our **services, web & mobile portfolio, office locations, CEO & leadership, payment terms, or contact details**. How can I assist you today? 😊"
+        )
+
     # 1. Contact & Office Locations (only on explicit contact/location/address queries, not casual mentions like "ahmedabad me aata hu kal")
     asks_contact_or_location = has_any_word(
         user_query,
@@ -809,6 +818,24 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
             handle = f" (`{s['handle']}`)" if s.get("handle") else ""
             lines.append(f"- {s['icon']} **{s['label']}:** [{s['url']}]({s['url']}){handle}")
         sections.append("\n".join(lines))
+
+    # 5. Services
+    services = facts.get("services", [])
+    if services and has_any_word(user_query, ("service", "services", "provide", "providing", "offer", "offering", "what do you do")):
+        bullets = "\n".join(f"- {s}" for s in services)
+        sections.append(f"🚀 **{company_name} — Services** ✨\n\n{bullets}")
+
+    # 6. Company History
+    history_summary = facts.get("history_summary", [])
+    if history_summary and has_any_word(user_query, ("history", "started", "founded", "began", "when")):
+        bullets = "\n".join(f"- {h}" for h in history_summary)
+        sections.append(f"🏢 **{company_name} — Company History** 📖\n\n{bullets}")
+
+    # 7. Official Websites
+    official_websites = facts.get("official_websites", [])
+    if official_websites and has_any_word(user_query, ("website", "official website", "site", "url")) and not has_any_word(user_query, ("project", "projects", "portfolio")):
+        links = "\n".join(f"- 🌐 **{w['label']}:** [{w['url']}]({w['url']})" for w in official_websites)
+        sections.append(f"🔗 **{company_name} — Official Websites**\n\n{links}")
 
     return "\n\n".join(sections) if sections else None
 

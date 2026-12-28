@@ -1,6 +1,24 @@
 {
   "company_name": "Opti Matrix Solutions",
   "official_email": "info@optimatrix.in",
+  "official_websites": [
+    { "label": "Optimatrix", "url": "https://www.optimatrix.in/" },
+    { "label": "OptiInfo", "url": "https://www.optiinfo.com/" }
+  ],
+  "services": [
+    "Mobile App Development (iOS & Android)",
+    "Web Application Development",
+    "Custom Software Development",
+    "Website Development (Corporate, eCommerce, WordPress, PHP, Vue.js, HTML5)",
+    "UI/UX Design & Development",
+    "IT Consulting & Maintenance Support"
+  ],
+  "history_summary": [
+    "2010: Opti Matrix Solutions began as an IT Solution Provider focusing on optimizing complex IT solutions; official website launched in October 2010.",
+    "2011: Started serving Indian customers as a local IT Service Provider (May 2011).",
+    "2013–2014: Expanded globally with branch offices in South Africa (August 2013) and Australia (August 2014).",
+    "Today: Delivered 500+ successful web and mobile app projects globally under Founder & CEO Vishal Shah."
+  ],
   "hr_email": "hr@optiinfo.com",
   "head_office_phone": "+91 81283 61116",
   "sales_phone": "+91 75750 58824",
