@@ -5,7 +5,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Opti Matrix · Chat</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffffff'/%3E%3Cpath d='M18 50 C11 35, 12 19, 17 7 C25 18, 28 33, 18 50 Z' fill='%230ea5e9'/%3E%3Cpath d='M18 50 C15 35, 21 20, 31 11 C34 24, 31 38, 18 50 Z' fill='%23f59e0b'/%3E%3Cpath d='M18 50 C19 36, 29 25, 43 19 C41 32, 33 43, 18 50 Z' fill='%23a3c62c'/%3E%3Cpath d='M18 50 C23 39, 37 32, 53 30 C46 41, 34 48, 18 50 Z' fill='%23db2777'/%3E%3Cpath d='M18 50 C26 44, 41 42, 57 46 C47 53, 32 55, 18 50 Z' fill='%239ca3af'/%3E%3C/svg%3E" />
+    <link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffffff'/%3E%3Cpath d='M18 50 C11 35, 12 19, 17 7 C25 18, 28 33, 18 50 Z' fill='%230ea5e9'/%3E%3Cpath d='M18 50 C15 35, 21 20, 31 11 C34 24, 31 38, 18 50 Z' fill='%23f59e0b'/%3E%3Cpath d='M18 50 C19 36, 29 25, 43 19 C41 32, 33 43, 18 50 Z' fill='%23a3c62c'/%3E%3Cpath d='M18 50 C23 39, 37 32, 53 30 C46 41, 34 48, 18 50 Z' fill='%23db2777'/%3E%3Cpath d='M18 50 C26 44, 41 42, 57 46 C47 53, 32 55, 18 50 Z' fill='%239ca3af'/%3E%3C/svg%3E" />
     <style>
         :root {
             --bg: #f7f8fb;
@@ -2065,6 +2065,65 @@
                     rafId = requestAnimationFrame(tick);
                 }
                 rafId = requestAnimationFrame(tick);
+            }
+
+            // ---------- Animated Tab Favicon (6 FPS, zero flicker) ----------
+            const faviconEl = document.getElementById("favicon");
+            if (faviconEl && !reduceMotion) {
+                const favCanvas = document.createElement("canvas");
+                favCanvas.width = 32;
+                favCanvas.height = 32;
+                const fctx = favCanvas.getContext("2d");
+                const PETAL_COLORS = ["#0ea5e9", "#f59e0b", "#a3c62c", "#db2777", "#9ca3af"];
+                let favPhase = 0;
+
+                function drawFavicon() {
+                    if (document.hidden || !fctx) return;
+                    favPhase += streaming ? 0.36 : 0.14;
+                    fctx.clearRect(0, 0, 32, 32);
+
+                    // Rounded white badge
+                    fctx.fillStyle = "#ffffff";
+                    fctx.beginPath();
+                    fctx.roundRect(1, 1, 30, 30, 7);
+                    fctx.fill();
+
+                    // Rotating spectrum arc on border
+                    const arcColors = ["#0ea5e9", "#f59e0b", "#a3c62c", "#db2777", "#c82333"];
+                    const seg = (Math.PI * 2) / arcColors.length;
+                    fctx.lineWidth = 2;
+                    for (let i = 0; i < arcColors.length; i++) {
+                        fctx.strokeStyle = arcColors[i];
+                        fctx.beginPath();
+                        fctx.arc(16, 16, 14, favPhase + i * seg, favPhase + (i + 0.72) * seg);
+                        fctx.stroke();
+                    }
+
+                    // 5 Opti Matrix petals with gentle breathing wave
+                    fctx.save();
+                    fctx.translate(9, 25);
+                    for (let i = 0; i < 5; i++) {
+                        const wave = Math.sin(favPhase * 1.4 - i * 0.55) * 0.06;
+                        const angle = -1.32 + i * 0.32 + wave;
+                        const len = 16.5 - i * 0.4;
+                        fctx.save();
+                        fctx.rotate(angle);
+                        fctx.fillStyle = PETAL_COLORS[i];
+                        fctx.beginPath();
+                        fctx.moveTo(0, 0);
+                        fctx.quadraticCurveTo(len * 0.36, -len * 0.35, len, 0);
+                        fctx.quadraticCurveTo(len * 0.36, len * 0.35, 0, 0);
+                        fctx.fill();
+                        fctx.restore();
+                    }
+                    fctx.restore();
+
+                    faviconEl.type = "image/png";
+                    faviconEl.href = favCanvas.toDataURL("image/png");
+                }
+
+                drawFavicon();
+                setInterval(drawFavicon, 160);
             }
         })();
     </script>
