@@ -41,7 +41,7 @@ COMPANY_DATA_DIR = (
 LLAMA_CHAT_URL = os.environ.get("LLAMA_CHAT_URL", "http://127.0.0.1:1510/v1/chat/completions")
 DEFAULT_MODEL = os.environ.get("DEFAULT_MODEL", "Qwen_Qwen3-1.7B-Q4_K_M.gguf")
 ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
-ENABLE_FAQ_FAST_PATH = os.environ.get("ENABLE_FAQ_FAST_PATH", "false").lower() in ("1", "true", "yes")
+ENABLE_FAQ_FAST_PATH = os.environ.get("ENABLE_FAQ_FAST_PATH", "true").lower() in ("1", "true", "yes")
 HOST = os.environ.get("RAG_HOST", "127.0.0.1")
 PORT = int(os.environ.get("RAG_PORT", "2004"))
 
@@ -670,12 +670,13 @@ def try_fast_memory_response(
 
 
 HINGLISH_REPLACEMENTS = [
-    (r"\b(tu|tum|aap|ap)\s+(kon|kaun)\s+(hai|ho)\b", "who are you"),
-    (r"\b(kon|kaun)\s+(hai|ho)\s+(tu|tum|aap|ap)\b", "who are you"),
+    (r"\b(?:kisne|kis\s+ne)\s+(?:banaya|bnya|bnaya|banai|bnai|made|created|developed|built)\s+(?:tumhe|tujhe|aapko|apko|you|hai|h)\b", "who developed you"),
+    (r"\b(tu|tum|aap|ap)\s+(kon|kaun)\s+(hai|ho|h)\b", "who are you"),
+    (r"\b(kon|kaun)\s+(hai|ho|h)\s+(tu|tum|aap|ap)\b", "who are you"),
     (r"\bwho\s+r\s+u\b", "who are you"),
     (r"\b(tere|tumhare|aapke)\s+(bare|baare)\s+me\b", "about you opti matrix"),
     (r"\b(puchu|poochu|puchhu|pooch)\b", "ask"),
-    (r"\b(kon|kaun)\s+(hai|ho)\b", "who is"),
+    (r"\b(kon|kaun)\s+(hai|ho|h)\b", "who is"),
     (r"\b(kahan|kaha|kidhar)\b", "where location address office"),
     (r"\b(banvani|banwani|banana|banwana|bana|banwa)\b", "develop build"),
     (r"\b(skte|sakte|sakta|sakti)\b", "can"),
@@ -704,16 +705,33 @@ HINGLISH_REPLACEMENTS = [
 ]
 
 
+TYPO_CORRECTION_VOCAB = (
+    "contact", "details", "payment", "terms", "projects", "project", "portfolio",
+    "linkedin", "instagram", "facebook", "youtube", "twitter", "pinterest",
+    "website", "websites", "mobile", "office", "offices", "location", "address",
+    "salary", "holiday", "holidays", "founder", "owner", "developed", "created",
+    "services", "company", "ahmedabad", "bhuj", "vishal", "shah", "wordpress",
+)
+
+
 def normalize_hinglish(text: str) -> str:
     """
-    Normalize clearly Hinglish query tokens into English equivalents for retrieval.
-    English words like 'do', 'de', 'charge', and 'fees' are intentionally NOT rewritten
-    so standard English sentences pass through unchanged.
+    Normalize clearly Hinglish query tokens and common domain typos into English equivalents
+    for retrieval and fast-path matching. Standard English sentences pass through unchanged.
     """
     out = text.strip()
     for pattern, repl in HINGLISH_REPLACEMENTS:
         out = re.sub(pattern, repl, out, flags=re.IGNORECASE)
-    return out
+
+    def _fix_typo(match: re.Match[str]) -> str:
+        word = match.group(0)
+        low = word.lower()
+        if len(low) < 4 or low in STOPWORDS or low in TYPO_CORRECTION_VOCAB:
+            return word
+        close = difflib.get_close_matches(low, TYPO_CORRECTION_VOCAB, n=1, cutoff=0.78)
+        return close[0] if close else word
+
+    return re.sub(r"\b[a-zA-Z]+\b", _fix_typo, out)
 
 
 def format_project_list(heading: str, projects: list[dict[str, Any]]) -> list[str]:
@@ -1623,11 +1641,10 @@ class RagHandler(BaseHTTPRequestHandler):
             return
 
         if ENABLE_FAQ_FAST_PATH:
-
-            social_text = try_fast_social_response(messages)
-            if social_text is not None:
-                self._send_fast_response(social_text, model_name, stream)
-                self._log_request(request_id, "social", [], start_time, None)
+            faq_text = try_fast_faq_response(messages)
+            if faq_text is not None:
+                self._send_fast_response(faq_text, model_name, stream)
+                self._log_request(request_id, "faq", [], start_time, None)
                 return
 
             owner_text = try_fast_owner_connect_response(messages)
@@ -1636,10 +1653,10 @@ class RagHandler(BaseHTTPRequestHandler):
                 self._log_request(request_id, "owner_connect", [], start_time, None)
                 return
 
-            faq_text = try_fast_faq_response(messages)
-            if faq_text is not None:
-                self._send_fast_response(faq_text, model_name, stream)
-                self._log_request(request_id, "faq", [], start_time, None)
+            social_text = try_fast_social_response(messages)
+            if social_text is not None:
+                self._send_fast_response(social_text, model_name, stream)
+                self._log_request(request_id, "social", [], start_time, None)
                 return
 
         def _clamp_float(val: Any, default: float, lo: float, hi: float) -> float:
