@@ -1018,7 +1018,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     prev_query = user_msgs[-2] if len(user_msgs) >= 2 else ""
     has_topic = has_any_word(
         current_query,
-        ("branch", "branches", "office", "offices", "location", "locations", "address", "addresses", "owner", "ceo", "founder", "payment", "project", "projects", "website", "websites", "history", "contact", "connect", "email", "hr", "job", "jobs", "career", "hiring", "interview", "timing", "timings", "hours", "service", "services", "social", "instagram", "insta", "facebook", "fb", "linkedin", "twitter", "youtube", "pinterest", "profile", "profiles"),
+        ("branch", "branches", "office", "offices", "location", "locations", "address", "addresses", "owner", "ceo", "founder", "payment", "project", "projects", "website", "websites", "history", "contact", "connect", "email", "hr", "job", "jobs", "join", "career", "careers", "hiring", "apply", "interview", "timing", "timings", "hours", "service", "services", "social", "instagram", "insta", "facebook", "fb", "linkedin", "twitter", "youtube", "pinterest", "profile", "profiles"),
     )
     is_followup = (not has_topic) and bool(
         re.search(r"\b(he|his|him|she|her|they|their|it|its|that|this|those|them|uska|uski|unke|iska|iski)\b", current_query.lower())
@@ -1062,6 +1062,9 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         return [{"role": "system", "content": greet_sys}, {"role": "user", "content": current_query}], []
 
     hits = INDEX.search(search_query)
+    asks_hr = has_any_word(search_query, ("hr", "job", "jobs", "join", "career", "careers", "hiring", "apply", "resume", "cv", "vacancy", "internship"))
+    if asks_hr:
+        hits = [h for h in hits if "project" not in h["source"].lower() and "portfolio" not in h["source"].lower()]
     hit_sources = list(dict.fromkeys(h["source"] for h in hits))
     extra_project_context = ""
     if has_any_word(search_query, ("project", "projects", "portfolio", "wordpress", "html", "html5", "css", "php", "app", "apps", "application", "applications", "mobile")):
