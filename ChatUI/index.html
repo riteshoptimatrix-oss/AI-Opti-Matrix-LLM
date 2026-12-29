@@ -5,7 +5,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Opti Matrix · Chat</title>
-    <link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffffff'/%3E%3Cpath d='M18 50 C11 35, 12 19, 17 7 C25 18, 28 33, 18 50 Z' fill='%230ea5e9'/%3E%3Cpath d='M18 50 C15 35, 21 20, 31 11 C34 24, 31 38, 18 50 Z' fill='%23f59e0b'/%3E%3Cpath d='M18 50 C19 36, 29 25, 43 19 C41 32, 33 43, 18 50 Z' fill='%23a3c62c'/%3E%3Cpath d='M18 50 C23 39, 37 32, 53 30 C46 41, 34 48, 18 50 Z' fill='%23db2777'/%3E%3Cpath d='M18 50 C26 44, 41 42, 57 46 C47 53, 32 55, 18 50 Z' fill='%239ca3af'/%3E%3C/svg%3E" />
+    <link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M18 50 C11 35, 12 19, 17 7 C25 18, 28 33, 18 50 Z' fill='%230ea5e9'/%3E%3Cpath d='M18 50 C15 35, 21 20, 31 11 C34 24, 31 38, 18 50 Z' fill='%23f59e0b'/%3E%3Cpath d='M18 50 C19 36, 29 25, 43 19 C41 32, 33 43, 18 50 Z' fill='%23a3c62c'/%3E%3Cpath d='M18 50 C23 39, 37 32, 53 30 C46 41, 34 48, 18 50 Z' fill='%23db2777'/%3E%3Cpath d='M18 50 C26 44, 41 42, 57 46 C47 53, 32 55, 18 50 Z' fill='%239ca3af'/%3E%3C/svg%3E" />
     <style>
         :root {
             --bg: #f7f8fb;
@@ -2082,13 +2082,7 @@
                     favPhase += streaming ? 0.36 : 0.14;
                     fctx.clearRect(0, 0, 32, 32);
 
-                    // Rounded white badge
-                    fctx.fillStyle = "#ffffff";
-                    fctx.beginPath();
-                    fctx.roundRect(1, 1, 30, 30, 7);
-                    fctx.fill();
-
-                    // Rotating spectrum arc on border
+                    // Rotating spectrum arc on border (transparent background)
                     const arcColors = ["#0ea5e9", "#f59e0b", "#a3c62c", "#db2777", "#c82333"];
                     const seg = (Math.PI * 2) / arcColors.length;
                     fctx.lineWidth = 2;
