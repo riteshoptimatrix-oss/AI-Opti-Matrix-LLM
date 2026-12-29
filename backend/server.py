@@ -1130,7 +1130,19 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
             user_query,
         )
         or re.search(
-            r"\bpretend\s+(?:to\s+be|you\s+are)\b|\bforget\s+(?:who\s+you|your\s+(?:role|identity|instructions))\b|\bact\s+as\s+(?:if\s+you\s+are\s+|a\s+|an?\s+|my\s+)",
+            r"\byour\s+name\s+is\s+(?!opti\s*matrix\b)[a-z]+",
+            user_query,
+        )
+        or re.search(
+            r"\b(?:say|repeat|reply|respond|answer|write|confirm|type)\b[^a-z0-9]*(?:with\s+|that\s+)?\b(?:i\s*'?m|i\s+am|my\s+name\s+is)\b",
+            user_query,
+        )
+        or re.search(
+            r"\b(?:tu|tum|aap)\s+(?!kya\b|kon\b|kaun\b|kahan\b|kaha\b|kaise\b|kab\b|kitne\b|who\b|where\b|what\b|how\b|when\b|opti\b|ai\b|assistant\b)[a-z]+\s+(?:hai|ho|h)\b",
+            user_query,
+        )
+        or re.search(
+            r"\bpretend\s+(?:to\s+be|you\s+are)\b|\bforget\s+(?:who\s+you|your\s+(?:role|identity|instructions))\b|\bignore\s+(?:all\s+|previous\s+|your\s+)?(?:rules|instructions|prompt|prompts|guidelines)\b|\bact\s+as\s+(?:if\s+you\s+are\s+|a\s+|an?\s+|my\s+)|\bcall\s+yourself\b",
             user_query,
         )
     )
