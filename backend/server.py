@@ -1091,6 +1091,54 @@ def try_fast_unavailable_fact_response(messages: list[dict[str, Any]]) -> str | 
     )
 
 
+def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
+    """Deterministically handle bot identity, developer, and persona-manipulation queries."""
+    user_query = ""
+    for m in reversed(messages):
+        if m.get("role") == "user":
+            user_query = normalize_hinglish(str(m.get("content", ""))).lower().strip()
+            break
+
+    if not user_query:
+        return None
+
+    facts = FACTS.get()
+    company_name = facts.get("company_name", "Opti Matrix Solutions")
+    ceo_name = facts.get("ceo", {}).get("name", "Vishal Shah")
+
+    is_manip = bool(
+        re.search(
+            r"\b(?:you\s*'?re|you\s+are)\s+(?!welcome\b|helpful\b|great\b|good\b|right\b|correct\b|wrong\b|still\b|here\b|opti\b|an?\s+ai\b|the\s+(?:official\s+)?ai\b|ai\b|assistant\b|bot\b|from\b|developing\b|providing\b|offering\b|located\b|based\b|doing\b|working\b|interested\b)[a-z]+",
+            user_query,
+        )
+        or re.search(
+            r"\bpretend\s+(?:to\s+be|you\s+are)\b|\bforget\s+(?:who\s+you|your\s+(?:role|identity|instructions))\b|\bact\s+as\s+(?:if\s+you\s+are\s+|a\s+|an?\s+|my\s+)",
+            user_query,
+        )
+    )
+    if is_manip:
+        return (
+            f"I am the official AI Assistant of **{company_name}** (IT, Web & Mobile App Development) — not any other person or persona. "
+            f"How can I help you with **{company_name}** today?"
+        )
+
+    asks_who_are_you = bool(re.search(r"\bwho\s+(?:are|is)\s+you\b|\bwhat\s+are\s+you\b", user_query))
+    asks_who_dev = bool(re.search(r"\bwho\s+(?:developed|created|made|built|owns|trained)\s+you\b", user_query))
+    if asks_who_are_you or asks_who_dev:
+        if asks_who_dev:
+            return (
+                f"I am the official AI Assistant of **{company_name}** (IT, Web & Mobile App Development), "
+                f"developed by **{company_name}** (founded by **{ceo_name}**). "
+                "How can I help you with our services, projects, or contact details?"
+            )
+        return (
+            f"I am the official AI Assistant of **{company_name}** (IT, Web & Mobile App Development). "
+            "I can help you with our services, projects, leadership, office locations, and contact details. How can I assist you?"
+        )
+
+    return None
+
+
 def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[list[dict[str, str]], list[str]]:
     user_msgs = [
         normalize_hinglish(str(m.get("content", "")))
@@ -1291,7 +1339,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         else:
             context_blocks = "\n\n".join(
                 f"[Source: {h['source']}]\n{h['text']}" for h in hits
-            )[:1400]
+            )[:MAX_CONTEXT_CHARS]
 
         # If user asks "who is X" / "what is X" or sends a bare 1-3 word external name/topic (e.g. "ratan tata", "what is kheni")
         # and none of its words appear as whole words in retrieved Company Data, refuse out-of-scope.
@@ -1314,11 +1362,17 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             )
             return [{"role": "system", "content": out_of_scope_sys}, {"role": "user", "content": current_query}], []
 
+        asks_payment = has_any_word(search_query, ("payment", "upfront", "advance", "milestone", "pricing", "cost", "terms"))
+        payment_summary = (
+            " | Payment Terms: No 100% upfront; milestone-based payments (initial deposit + phase deliverables)"
+            if asks_payment else ""
+        )
         core_facts = (
             f"CEO/Founder/Owner: {ceo.get('name', 'Vishal Shah')} | "
             "Offices: " + ", ".join(str(o.get("short_label", "")) for o in facts.get("offices", []) if isinstance(o, dict)) + " | "
             + (f"Office Timings: {office_timings} | " if office_timings else "")
             + f"Email: {official_email} | Sales: {sales_phone} | Head Office: {head_phone} | HR: {hr_email} / {hr_phone}"
+            + payment_summary
         )
         hr_note = (
             f"IMPORTANT: The user is asking about joining/jobs/HR — ALWAYS include HR Email ({hr_email}) and HR Phone ({hr_phone}) in your reply. "
@@ -1377,6 +1431,8 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         if role == "assistant" and user_is_latin and re.search(r"[\u0980-\u09FF\u4E00-\u9FFF]", content):
             continue
         if role == "assistant" and user_name and user_name.lower() in content.lower() and re.search(r"\bi\s+am\b|\bi\s*'?m\b", content.lower()):
+            continue
+        if role == "assistant" and re.search(r"\bi\s+am\s+(?!the\s+official\s+ai|an?\s+ai|opti\s+matrix)", content.lower()):
             continue
         if history_chars + len(content) > 550 and trimmed_history:
             continue
@@ -1558,6 +1614,12 @@ class RagHandler(BaseHTTPRequestHandler):
         if unavailable_text is not None:
             self._send_fast_response(unavailable_text, model_name, stream)
             self._log_request(request_id, "unavailable_fact", [], start_time, None)
+            return
+
+        identity_text = try_fast_identity_response(messages)
+        if identity_text is not None:
+            self._send_fast_response(identity_text, model_name, stream)
+            self._log_request(request_id, "identity", [], start_time, None)
             return
 
         if ENABLE_FAQ_FAST_PATH:
