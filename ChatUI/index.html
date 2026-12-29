@@ -2067,14 +2067,14 @@
                 rafId = requestAnimationFrame(tick);
             }
 
-            // ---------- Animated Tab Favicon (6 FPS, zero flicker) ----------
+            // ---------- Animated Tab Favicon (6 FPS, transparent, crisp petals) ----------
             const faviconEl = document.getElementById("favicon");
             if (faviconEl && !reduceMotion) {
                 const favCanvas = document.createElement("canvas");
                 favCanvas.width = 32;
                 favCanvas.height = 32;
                 const fctx = favCanvas.getContext("2d");
-                const PETAL_COLORS = ["#0ea5e9", "#f59e0b", "#a3c62c", "#db2777", "#9ca3af"];
+                const PETAL_COLORS = ["#0ea5e9", "#fbbf24", "#a3e635", "#ec4899", "#cbd5e1"];
                 let favPhase = 0;
 
                 function drawFavicon() {
@@ -2082,31 +2082,20 @@
                     favPhase += streaming ? 0.36 : 0.14;
                     fctx.clearRect(0, 0, 32, 32);
 
-                    // Rotating spectrum arc on border (transparent background)
-                    const arcColors = ["#0ea5e9", "#f59e0b", "#a3c62c", "#db2777", "#c82333"];
-                    const seg = (Math.PI * 2) / arcColors.length;
-                    fctx.lineWidth = 2;
-                    for (let i = 0; i < arcColors.length; i++) {
-                        fctx.strokeStyle = arcColors[i];
-                        fctx.beginPath();
-                        fctx.arc(16, 16, 14, favPhase + i * seg, favPhase + (i + 0.72) * seg);
-                        fctx.stroke();
-                    }
-
-                    // 5 Opti Matrix petals with gentle breathing wave
+                    // 5 Opti Matrix petals filling the transparent 32x32 icon cleanly
                     fctx.save();
-                    fctx.translate(9, 25);
+                    fctx.translate(6, 27);
                     for (let i = 0; i < 5; i++) {
-                        const wave = Math.sin(favPhase * 1.4 - i * 0.55) * 0.06;
-                        const angle = -1.32 + i * 0.32 + wave;
-                        const len = 16.5 - i * 0.4;
+                        const wave = Math.sin(favPhase * 1.4 - i * 0.55) * 0.07;
+                        const angle = -1.35 + i * 0.33 + wave;
+                        const len = 23.5 - i * 0.5;
                         fctx.save();
                         fctx.rotate(angle);
                         fctx.fillStyle = PETAL_COLORS[i];
                         fctx.beginPath();
                         fctx.moveTo(0, 0);
-                        fctx.quadraticCurveTo(len * 0.36, -len * 0.35, len, 0);
-                        fctx.quadraticCurveTo(len * 0.36, len * 0.35, 0, 0);
+                        fctx.quadraticCurveTo(len * 0.38, -len * 0.36, len, 0);
+                        fctx.quadraticCurveTo(len * 0.38, len * 0.36, 0, 0);
                         fctx.fill();
                         fctx.restore();
                     }
