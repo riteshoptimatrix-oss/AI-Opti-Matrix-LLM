@@ -18,6 +18,8 @@
   "service": ["website", "mobile", "app", "development", "portfolio", "solutions", "ecommerce", "software", "php", "wordpress"],
   "services": ["website", "mobile", "app", "development", "portfolio", "solutions", "ecommerce", "software", "php", "wordpress"],
   "connect": ["contact", "details", "email", "phone", "linkedin"],
+  "employees": ["company", "history", "staff", "team", "4"],
+  "visit": ["contact", "details", "offices", "address", "hr"],
   "provide": ["website", "mobile", "app", "development", "solutions"],
   "providing": ["website", "mobile", "app", "development", "solutions"],
   "owner": ["ceo", "founder", "leadership", "vishal", "shah"],

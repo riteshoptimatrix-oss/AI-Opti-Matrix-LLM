@@ -595,7 +595,7 @@ HINGLISH_REPLACEMENTS = [
     (r"\b(banvani|banwani|banana|banwana|bana|banwa)\b", "develop build"),
     (r"\b(skte|sakte|sakta|sakti)\b", "can"),
     (r"\b(bata|batao|bataiye|btao|btaiye|dikhao|dikha|dikhaiye)\b", "show share"),
-    (r"\b(apna|apni|apne|tumhara|tumhari|aapka|aapki)\b", "your company"),
+    (r"\b(apna|apni|apne|tumhara|tumhari|tumhare|aapka|aapki|aapke)\b", "your company"),
     (r"\b(kab)\b", "when started founded"),
     (r"\b(unhone|inhone)\b", "they"),
     (r"\b(koi)\b", "any"),
@@ -608,6 +608,9 @@ HINGLISH_REPLACEMENTS = [
     (r"\b(kru|karu|karun|karen|kare|karo|krte|karte|karta)\b", "do"),
     (r"\b(ke\s+sath|ke\s+saath)\b", "with"),
     (r"\b(connect|baat|milna|sampark)\b", "contact connect"),
+    (r"\b(log|bande|staff)\b", "employees team"),
+    (r"\b(anaa|aana|ana|aanaa)\b", "join career visit office"),
+    (r"\b(mujhe|muze|mjhe)\b", "i want"),
     (r"\b(kaam)\b", "work services"),
     (r"\b(chahiye|chahte)\b", "want need"),
     (r"\b(kya)\b", "what"),
@@ -1008,7 +1011,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     else:
         system_prompt = (
             f"You are the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
-            f"Whenever the user asks who you are, introduce yourself as the AI Assistant of {company_name}. "
+            "Answer the user's latest message directly and naturally — do NOT repeat a generic introduction unless they asked who you are. "
             f"If the user wants to build a website, mobile app, or software for their business, warmly welcome their inquiry and invite them to contact Sales at {sales_phone} or {official_email}. "
             "Reply in the SAME language and script as the user's latest message (if English or Hinglish in A-Z letters, use ONLY English/Latin letters A-Z, never Bengali). "
             "Otherwise, if no matching company data was found, clearly tell the user you do not have that specific information "
@@ -1244,6 +1247,7 @@ class RagHandler(BaseHTTPRequestHandler):
             "messages": rag_messages,
             "stream": stream,
             "temperature": _clamp_float(payload.get("temperature"), 0.2, 0.0, 1.0),
+            "repeat_penalty": 1.15,
             "top_p": _clamp_float(payload.get("top_p"), 0.9, 1e-6, 1.0),
             "repeat_penalty": _clamp_float(payload.get("repeat_penalty"), 1.1, 0.5, 2.0),
             "max_tokens": _clamp_int(payload.get("max_tokens"), 380, 1, MAX_TOKENS_CAP),
