@@ -1142,6 +1142,15 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         )
         return [{"role": "system", "content": greet_sys}, {"role": "user", "content": current_query}], []
 
+    if re.search(r"\b(who\s+am\s+i|i\s+am\s+who|who\s+is\s+me|main\s+kaun|me\s+kon)\b", current_query.lower()):
+        who_am_i_sys = (
+            "The user is asking about their OWN identity ('who am I?'). "
+            "Warmly tell them in 1-2 short sentences that you don't know their name or personal details yet unless they introduce themselves, and invite them to share their name or ask about Opti Matrix Solutions. "
+            "CRITICAL: Do NOT answer 'I am an AI Assistant' — you are talking about THEM, not yourself. "
+            "Use ONLY English/Latin letters (A-Z)."
+        )
+        return [{"role": "system", "content": who_am_i_sys}, {"role": "user", "content": current_query}], []
+
     alpha_only = re.sub(r"[^a-zA-Z0-9\u0900-\u0DFF]", "", current_query)
     vowel_ratio = (sum(1 for c in alpha_only.lower() if c in "aeiou") / len(alpha_only)) if alpha_only else 0.0
     is_gibberish = (
@@ -1252,15 +1261,9 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             )
             return [{"role": "system", "content": out_of_scope_sys}, {"role": "user", "content": current_query}], []
 
-        who_am_i_note = (
-            "The user asked 'who am I?': honestly say you don't know their personal name/identity unless they share it (do NOT say 'I am the AI Assistant'). "
-            if re.search(r"\bwho\s+am\s+i\b", search_query.lower())
-            else ""
-        )
         system_prompt = (
             f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             "Answer directly and warmly in the user's language/script (ONLY A-Z Latin letters for English/Hinglish, never Bengali). "
-            f"{who_am_i_note}"
             "STRICT: Only answer using Company Reference below. Never answer general-knowledge/external questions or guess timings, hours, prices, or URLs not in Company Reference; if missing, politely say you only have Opti Matrix Solutions' data and direct them to "
             f"{official_email} or {head_phone}.\n\n"
             f"Company Reference: {quick_facts}"
