@@ -1061,6 +1061,22 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         )
         return [{"role": "system", "content": greet_sys}, {"role": "user", "content": current_query}], []
 
+    alpha_only = re.sub(r"[^a-zA-Z0-9\u0900-\u0DFF]", "", current_query)
+    vowel_ratio = (sum(1 for c in alpha_only.lower() if c in "aeiou") / len(alpha_only)) if alpha_only else 0.0
+    is_gibberish = (
+        len(alpha_only) <= 1
+        or (len(alpha_only) == 2 and alpha_only.lower() not in {"ok", "no", "ha", "ji", "hm", "hr"})
+        or bool(re.search(r"[bcdfghjklmnpqrstvwxyz]{5,}", current_query.lower()))
+        or (len(alpha_only) >= 5 and vowel_ratio < 0.18)
+    )
+    if is_gibberish and not has_topic:
+        clarify_sys = (
+            f"You ARE the friendly AI Assistant of {company_name}. "
+            "The user sent an unclear message or random characters. Politely ask them in 1-2 short friendly sentences to clarify what they need help with regarding Opti Matrix Solutions (services, projects, offices, or contact), without repeating any previous answer. "
+            "Use ONLY English/Latin letters (A-Z)."
+        )
+        return [{"role": "system", "content": clarify_sys}, {"role": "user", "content": current_query}], []
+
     hits = INDEX.search(search_query)
     asks_hr = has_any_word(search_query, ("hr", "job", "jobs", "join", "career", "careers", "hiring", "apply", "resume", "cv", "vacancy", "internship"))
     if asks_hr:
