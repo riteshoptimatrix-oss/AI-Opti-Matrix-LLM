@@ -672,17 +672,24 @@ def try_fast_project_response(messages: list[dict[str, Any]]) -> str | None:
     matched_cat = next((v for k, v in cat_filters.items() if re.search(rf"\b{re.escape(k)}\b", user_query)), None)
 
     # Do not hijack location/contact/process/hiring/official-website questions as project lists
-    if has_any_word(user_query, ("where", "location", "address", "office", "contact", "develop", "build", "price", "cost", "payment", "how", "official")):
+    # Note: allow "how many" (e.g. "kitne project banaye hai"), only skip "how" when not "how many"
+    is_how_many = "how many" in user_query
+    if has_any_word(user_query, ("where", "location", "address", "office", "contact", "develop", "build", "price", "cost", "payment", "official")) or (
+        has_any_word(user_query, ("how",)) and not is_how_many
+    ):
         return None
 
     asks_projects = has_any_word(
         user_query,
-        ("project", "projects", "portfolio", "eportfolio", "websites", "app", "apps"),
+        ("project", "projects", "portfolio", "eportfolio", "websites", "app", "apps", "application", "applications"),
     ) or (
         has_any_word(user_query, ("website",))
         and has_any_word(user_query, ("built", "developed", "portfolio", "project", "projects", "all", "list", "clients"))
     )
-    asks_app_only = has_any_word(user_query, ("mobile app", "mobile application", "app project", "apps")) and not has_any_word(user_query, ("web", "website", "websites"))
+    asks_app_only = has_any_word(
+        user_query,
+        ("mobile", "app", "apps", "application", "applications", "android", "ios"),
+    ) and not has_any_word(user_query, ("web", "website", "websites"))
     asks_list = has_any_word(
         user_query,
         (
@@ -1002,7 +1009,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         )
         system_prompt = (
             f"You are the AI Assistant of {company_name} (IT, Web & Mobile App Development). "
-            "Respond in a warm, clear, well-structured Gemini-like style: start with a direct helpful answer, use clean bullet points with **bold** labels and clickable Markdown links `[label](url)` when sharing URLs/contacts, and keep it concise with 1-2 natural emojis. "
+            "Respond in a warm, clear, well-structured Gemini-like style: start with a direct helpful answer, use clean bullet points with **bold** labels and clickable Markdown links using the real name as link text (e.g. [Opti Matrix](https://www.optimatrix.in/)), and keep it concise with 1-2 natural emojis. "
             "Reply in the SAME language and script as the user's latest message: if English or Hinglish (A-Z letters), reply using ONLY English/Latin letters (A-Z) — NEVER output Bengali or non-Latin scripts. If the user writes in another language (Hindi Devanagari, Gujarati, Spanish, etc.), reply in that language. "
             "Use ONLY verified facts, emails, phones, URLs, and addresses from Quick Facts and Company Data below — never invent details or refuse company social/contact questions. "
             "Only share HR contact when asked about jobs/hiring/careers; for project/business inquiries share Sales contact.\n\n"
@@ -1195,13 +1202,13 @@ class RagHandler(BaseHTTPRequestHandler):
             self._log_request(request_id, "memory", [], start_time, None)
             return
 
-        if ENABLE_FAQ_FAST_PATH:
-            project_text = try_fast_project_response(messages)
-            if project_text is not None:
-                self._send_fast_response(project_text, model_name, stream)
-                self._log_request(request_id, "project", [], start_time, None)
-                return
+        project_text = try_fast_project_response(messages)
+        if project_text is not None:
+            self._send_fast_response(project_text, model_name, stream)
+            self._log_request(request_id, "project", [], start_time, None)
+            return
 
+        if ENABLE_FAQ_FAST_PATH:
             social_text = try_fast_social_response(messages)
             if social_text is not None:
                 self._send_fast_response(social_text, model_name, stream)
