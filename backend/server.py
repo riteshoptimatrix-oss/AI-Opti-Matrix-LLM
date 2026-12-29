@@ -1018,7 +1018,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     prev_query = user_msgs[-2] if len(user_msgs) >= 2 else ""
     has_topic = has_any_word(
         current_query,
-        ("branch", "branches", "office", "offices", "location", "locations", "address", "addresses", "owner", "ceo", "founder", "payment", "project", "projects", "website", "websites", "history", "contact", "connect", "email", "hr", "service", "services", "social", "instagram", "insta", "facebook", "fb", "linkedin", "twitter", "youtube", "pinterest", "profile", "profiles"),
+        ("branch", "branches", "office", "offices", "location", "locations", "address", "addresses", "owner", "ceo", "founder", "payment", "project", "projects", "website", "websites", "history", "contact", "connect", "email", "hr", "job", "jobs", "career", "hiring", "interview", "timing", "timings", "hours", "service", "services", "social", "instagram", "insta", "facebook", "fb", "linkedin", "twitter", "youtube", "pinterest", "profile", "profiles"),
     )
     is_followup = (not has_topic) and bool(
         re.search(r"\b(he|his|him|she|her|they|their|it|its|that|this|those|them|uska|uski|unke|iska|iski)\b", current_query.lower())
@@ -1122,11 +1122,12 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             f"CEO/Founder/Owner: {ceo.get('name', 'Vishal Shah')} | "
             "Offices (4): Ahmedabad & Bhuj (India), Jersey City (USA), Pretoria (South Africa) | "
             + (f"Office Timings: {office_timings} | " if office_timings else "")
-            + f"Email: {official_email} | Sales: {sales_phone} | Head Office: {head_phone}"
+            + f"Email: {official_email} | Sales: {sales_phone} | Head Office: {head_phone} | HR: {hr_email} / {hr_phone}"
         )
         system_prompt = (
             f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
-            "Write in a warm, friendly, easy-to-understand Gemini-style like a helpful human advisor: start with 1 friendly intro sentence, explain points clearly using descriptive bullet points (never robotic 'Yes.' bullets or dense walls of text), add 1-2 natural emojis, and end with a helpful next step when relevant. "
+            "Write in a warm, friendly, easy-to-understand Gemini-style like a helpful human advisor: start with 1 friendly intro sentence, explain points clearly using descriptive bullet points (never robotic 'Yes.' bullets or dense walls of text), and add 1-2 natural emojis. "
+            "Answer ONLY the user's latest question directly — NEVER repeat an earlier answer. For job/career/interview inquiries, share HR Email and HR Phone. "
             "Use ONLY facts, addresses, emails, phones, and URLs from Core Facts and Company Data below — never invent or substitute URLs/owners, and never answer external/general-knowledge questions outside Company Data. "
             "Reply in the user's language/script (use ONLY A-Z Latin letters for English/Hinglish, never Bengali).\n\n"
             f"Core Facts: {core_facts}\n\n"
@@ -1170,7 +1171,10 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     user_is_latin = not bool(re.search(r"[\u0900-\u0DFF\u4E00-\u9FFF\u0600-\u06FF]", current_query))
     trimmed_history = []
     history_chars = 0
-    for m in messages[-4:]:
+    # When the user asks a clear new topic (has_topic), don't feed old assistant turns
+    # that can cause the 1.7B model to copy-paste its previous reply verbatim.
+    history_slice = messages[-1:] if has_topic else messages[-4:]
+    for m in history_slice:
         role = str(m.get("role", "user"))
         if role not in {"user", "assistant"}:
             continue
