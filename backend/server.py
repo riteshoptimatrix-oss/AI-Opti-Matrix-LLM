@@ -1033,6 +1033,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     sales_phone = facts.get("sales_phone", "")
     hr_phone = facts.get("hr_phone", "")
     head_phone = facts.get("head_office_phone", "")
+    office_timings = facts.get("office_timings", "")
     ceo = facts.get("ceo", {})
     social_links = facts.get("social_links", [])
     social_summary = ", ".join(f"{s['label']}: {s['url']}" for s in social_links if s.get("url"))
@@ -1040,7 +1041,8 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         f"Company: {company_name} | Website: https://www.optimatrix.in/ | Portfolio: https://www.optimatrix.in/portfolio | "
         f"CEO/Founder: {ceo.get('name', 'Vishal Shah')} (IT since {ceo.get('experience_since', '2007')}, {ceo.get('projects_delivered', '500+')} projects, LinkedIn: {ceo.get('linkedin_url', '')}) | "
         f"Email: {official_email} | Sales: {sales_phone} | Head Office (Ahmedabad): {head_phone} | "
-        f"HR: {hr_email} / {hr_phone} | "
+        + (f"Office Timings: {office_timings} | " if office_timings else "")
+        + f"HR: {hr_email} / {hr_phone} | "
         f"Social: {social_summary}"
     )
 
@@ -1119,7 +1121,8 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         core_facts = (
             f"CEO/Founder/Owner: {ceo.get('name', 'Vishal Shah')} | "
             "Offices (4): Ahmedabad & Bhuj (India), Jersey City (USA), Pretoria (South Africa) | "
-            f"Email: {official_email} | Sales: {sales_phone} | Head Office: {head_phone}"
+            + (f"Office Timings: {office_timings} | " if office_timings else "")
+            + f"Email: {official_email} | Sales: {sales_phone} | Head Office: {head_phone}"
         )
         system_prompt = (
             f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "

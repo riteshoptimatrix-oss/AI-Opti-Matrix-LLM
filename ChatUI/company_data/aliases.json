@@ -45,5 +45,9 @@
   "history": ["company", "history", "started"],
   "website": ["official", "website", "optimatrix", "url"],
   "site": ["official", "website", "optimatrix", "url"],
-  "head": ["head", "office", "ahmedabad"]
+  "head": ["head", "office", "ahmedabad"],
+  "timing": ["contact", "details", "office", "timings", "monday", "friday"],
+  "timings": ["contact", "details", "office", "timings", "monday", "friday"],
+  "hours": ["contact", "details", "office", "timings", "monday", "friday"],
+  "schedule": ["contact", "details", "office", "timings", "monday", "friday"]
 }
