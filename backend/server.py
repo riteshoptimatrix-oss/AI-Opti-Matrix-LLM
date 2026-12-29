@@ -672,6 +672,7 @@ def try_fast_memory_response(
 HINGLISH_REPLACEMENTS = [
     (r"\b(tu|tum|aap|ap)\s+(kon|kaun)\s+(hai|ho)\b", "who are you"),
     (r"\b(kon|kaun)\s+(hai|ho)\s+(tu|tum|aap|ap)\b", "who are you"),
+    (r"\bwho\s+r\s+u\b", "who are you"),
     (r"\b(tere|tumhare|aapke)\s+(bare|baare)\s+me\b", "about you opti matrix"),
     (r"\b(puchu|poochu|puchhu|pooch)\b", "ask"),
     (r"\b(kon|kaun)\s+(hai|ho)\b", "who is"),
@@ -1170,6 +1171,19 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
                 "Use ONLY English/Latin letters (A-Z)."
             )
         return [{"role": "system", "content": who_am_i_sys}, {"role": "user", "content": current_query}], []
+
+    # Guard against general coding/homework/creative requests outside Opti Matrix data
+    if re.search(
+        r"\b(?:write|generate|solve|calculate|debug)\s+(?:a\s+|an\s+|me\s+|the\s+)?(?:python|java|javascript|c\+\+|sql|code|program|script|algorithm|essay|poem|story|joke)\b",
+        current_query.lower(),
+    ) and not has_any_word(current_query, ("opti", "matrix", "optimatrix", "business", "quotation", "hire")):
+        out_of_scope_sys = (
+            f"You ARE the official AI Assistant of {company_name}. "
+            f"Politely tell the user in 1-2 short sentences that you can only answer questions about {company_name} (services, projects, leadership, offices, and contact) and cannot write general code or answer external topics, and invite them to ask about {company_name} or contact {official_email}. "
+            "CRITICAL: Do NOT write any code or answer the external request. "
+            "Use ONLY English/Latin letters (A-Z)."
+        )
+        return [{"role": "system", "content": out_of_scope_sys}, {"role": "user", "content": current_query}], []
 
     # Guard against identity manipulation (e.g. "no you're ritesh gajjar", "pretend to be X")
     if re.search(r"\b(?:you\s*'?re|you\s+are|tum\s+ho|tu\s+hai|act\s+as|pretend\s+to\s+be|forget\s+(?:who\s+you|your))\b", current_query.lower()) and not re.search(r"\b(?:welcome|helpful|great|good|right|correct|wrong|still\s+there|here)\b", current_query.lower()):
