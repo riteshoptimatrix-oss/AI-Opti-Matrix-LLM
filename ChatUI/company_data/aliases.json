@@ -49,5 +49,9 @@
   "timing": ["contact", "details", "office", "timings", "monday", "friday"],
   "timings": ["contact", "details", "office", "timings", "monday", "friday"],
   "hours": ["contact", "details", "office", "timings", "monday", "friday"],
-  "schedule": ["contact", "details", "office", "timings", "monday", "friday"]
+  "schedule": ["contact", "details", "office", "timings", "monday", "friday"],
+  "2012": ["company", "history", "september", "athens", "greece"],
+  "2013": ["company", "history", "august", "kutch", "branch"],
+  "september": ["company", "history", "2012", "athens"],
+  "august": ["company", "history", "2013", "kutch", "branch"]
 }

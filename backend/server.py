@@ -1242,6 +1242,15 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     asks_hr = has_any_word(search_query, ("hr", "job", "jobs", "join", "career", "careers", "hiring", "apply", "resume", "cv", "vacancy", "internship"))
     if asks_hr:
         hits = [h for h in hits if "project" not in h["source"].lower() and "portfolio" not in h["source"].lower()]
+    # If user asks "when/kab" or mentions a year/month (e.g. "bhuj branch kab kiya", "September 9, 2012"),
+    # ensure Company History.txt is included if available.
+    asks_history_date = bool(
+        re.search(r"\b(?:when|started|founded|20\d{2}|january|february|march|april|may|june|july|august|september|october|november|december)\b", search_query.lower())
+    )
+    if asks_history_date and not any(h["source"] == "Company History.txt" for h in hits):
+        hist_hits = [h for h in INDEX.search(f"company history {search_query}", top_k=4) if h["source"] == "Company History.txt"]
+        if hist_hits:
+            hits = (hist_hits[:1] + hits)[:TOP_K]
     hit_sources = list(dict.fromkeys(h["source"] for h in hits))
     extra_project_context = ""
     if has_any_word(search_query, ("project", "projects", "portfolio", "wordpress", "html", "html5", "css", "php", "app", "apps", "application", "applications", "mobile")):
@@ -1310,9 +1319,14 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             + (f"Office Timings: {office_timings} | " if office_timings else "")
             + f"Email: {official_email} | Sales: {sales_phone} | Head Office: {head_phone} | HR: {hr_email} / {hr_phone}"
         )
+        hr_note = (
+            f"IMPORTANT: The user is asking about joining/jobs/HR — ALWAYS include HR Email ({hr_email}) and HR Phone ({hr_phone}) in your reply. "
+            if asks_hr else ""
+        )
         system_prompt = (
             f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             "Write in a warm, friendly, easy-to-understand Gemini-style like a helpful human advisor: start with 1 friendly sentence and explain points clearly using descriptive bullet points (never robotic 'Yes.' bullets or dense walls of text). "
+            f"{hr_note}"
             "Answer ONLY the user's latest question directly — NEVER repeat an earlier answer. For job/career/interview inquiries, share HR Email and HR Phone. "
             "Use ONLY facts, addresses, emails, phones, and URLs from Core Facts and Company Data below — never invent or substitute URLs/owners, and never answer external/general-knowledge questions outside Company Data. "
             "Reply in the user's language/script (use ONLY A-Z Latin letters for English/Hinglish, never Bengali).\n\n"
