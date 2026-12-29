@@ -1435,12 +1435,29 @@
                     ? "http://localhost:2004/v1/chat/completions"
                     : "/v1/chat/completions";
             const MODEL_NAME = "Qwen_Qwen3-1.7B-Q4_K_M.gguf";
-            const SUGGESTIONS = [
+            const SUGGESTION_POOL = [
                 { title: "Company Overview", desc: "Tell me about Opti Matrix Solutions and its history" },
                 { title: "Leadership Team", desc: "Who is the CEO and leadership team of Opti Matrix?" },
                 { title: "Portfolio & Projects", desc: "What web and mobile app projects has Opti Matrix built?" },
                 { title: "Contact & Terms", desc: "Share Opti Matrix contact details and payment terms" },
+                { title: "WordPress Expertise", desc: "Show me WordPress websites developed by Opti Matrix" },
+                { title: "Mobile App Portfolio", desc: "Which mobile applications has Opti Matrix created?" },
+                { title: "Global Offices", desc: "Where are Opti Matrix offices located in India and abroad?" },
+                { title: "Social Media", desc: "Share Opti Matrix official Instagram, LinkedIn, and social links" },
+                { title: "Careers & Hiring", desc: "How can I apply for a job or contact HR at Opti Matrix?" },
+                { title: "Brand Meaning", desc: "What does the name Opti Matrix mean?" },
+                { title: "Start a Project", desc: "I want to build a website or app for my business, how do we start?" },
+                { title: "PHP & Web Stack", desc: "Show me PHP and HTML5 web projects built by Opti Matrix" },
             ];
+
+            function pickSuggestions(count = 4) {
+                const pool = SUGGESTION_POOL.slice();
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
+                }
+                return pool.slice(0, count);
+            }
 
             let state = load();
             let activeId = null; // Always start on New chat with suggestions
@@ -1574,7 +1591,7 @@
                     empty.innerHTML = `<div class="empty-hero"><div class="hero-halo-pulse"></div><div class="hero-halo"></div><div class="empty-emblem">${LOGO_ICON_HTML}</div></div><h1><span class="brand-opti">Opti</span> <span class="brand-matrix">Matrix</span> AI Assistant</h1><div class="tagline">Turns idea into Reality</div><p class="subtitle">Ask anything about Opti Matrix Solutions — leadership, projects, services, or policies.</p>
         <div class="suggestions"></div>`;
                     const grid = empty.querySelector(".suggestions");
-                    SUGGESTIONS.forEach((s) => {
+                    pickSuggestions(4).forEach((s) => {
                         const b = document.createElement("button");
                         b.className = "suggestion";
                         b.innerHTML = `<b></b><small></small>`;
