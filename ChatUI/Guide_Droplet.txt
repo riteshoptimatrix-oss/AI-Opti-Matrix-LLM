@@ -99,7 +99,7 @@ Environment="LLAMA_CHAT_URL=http://127.0.0.1:1510/v1/chat/completions"
 Environment="RAG_PORT=2004"
 Environment="TOP_K=2"
 Environment="MAX_CONTEXT_CHARS=1100"
-Environment="MAX_TOKENS_CAP=200"
+Environment="MAX_TOKENS_CAP=512"
 Environment="ENABLE_FAQ_FAST_PATH=false"
 ExecStart=/usr/bin/python3 /root/LLM_OptiMatrix/AI-Opti-Matrix-LLM/backend/server.py
 Restart=always

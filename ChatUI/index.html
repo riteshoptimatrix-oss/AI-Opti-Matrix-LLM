@@ -1753,6 +1753,7 @@
                 let aborted = false;
 
                 const finish = () => {
+                    if (renderRaf) { cancelAnimationFrame(renderRaf); renderRaf = 0; }
                     streaming = null;
                     chat.updated = Date.now();
                     save(); renderSidebar(); renderMessages(false);
