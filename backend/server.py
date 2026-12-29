@@ -589,10 +589,11 @@ def try_fast_memory_response(
 
 
 HINGLISH_REPLACEMENTS = [
-    (r"\b(tu|tum|aap)\s+(kon|kaun)\s+(hai|ho)\b", "who are you"),
+    (r"\b(tu|tum|aap|ap)\s+(kon|kaun)\s+(hai|ho)\b", "who are you"),
     (r"\b(kon|kaun)\s+(hai|ho)\b", "who is"),
     (r"\b(kahan|kaha|kidhar)\b", "where location address office"),
-    (r"\b(banvani|banwani|banana|banwana)\b", "develop build"),
+    (r"\b(banvani|banwani|banana|banwana|bana|banwa)\b", "develop build"),
+    (r"\b(skte|sakte|sakta|sakti)\b", "can"),
     (r"\b(bata|batao|bataiye|btao|btaiye|dikhao|dikha|dikhaiye)\b", "show share"),
     (r"\b(apna|apni|apne|tumhara|tumhari|aapka|aapki)\b", "your company"),
     (r"\b(kab)\b", "when started founded"),
@@ -904,14 +905,19 @@ def try_fast_owner_connect_response(messages: list[dict[str, Any]]) -> str | Non
     prev_query = user_msgs[-2] if len(user_msgs) >= 2 else ""
 
     asks_owner = has_any_word(current_query, ("owner", "ceo", "founder", "vishal", "boss"))
-    asks_connect = has_any_word(current_query, ("connect", "contact", "reach", "talk", "meet", "how"))
+    asks_connect = has_any_word(current_query, ("connect", "contact", "reach", "talk", "meet"))
     is_how_followup = (
-        len(current_query.split()) <= 3
+        len(current_query.split()) <= 4
         and has_any_word(current_query, ("how", "connect", "contact"))
         and has_any_word(prev_query, ("owner", "ceo", "founder", "vishal", "boss"))
     )
+    is_general_connect = (
+        asks_connect
+        and has_any_word(current_query, ("how", "team", "you", "your", "company", "optimatrix"))
+        or (len(current_query.split()) <= 4 and asks_connect)
+    )
 
-    if not ((asks_owner and asks_connect) or is_how_followup):
+    if not ((asks_owner and (asks_connect or has_any_word(current_query, ("how",)))) or is_how_followup or is_general_connect):
         return None
 
     facts = FACTS.get()
@@ -923,19 +929,29 @@ def try_fast_owner_connect_response(messages: list[dict[str, Any]]) -> str | Non
     official_email = facts.get("official_email", "")
     head_phone = facts.get("head_office_phone", "")
     sales_phone = facts.get("sales_phone", "")
+    hr_email = facts.get("hr_email", "")
+    hr_phone = facts.get("hr_phone", "")
     linkedin_url = ceo.get("linkedin_url", "")
 
-    lines = [
-        f"You can connect with **{ceo.get('name', 'Vishal Shah')}** ({ceo.get('title', 'Founder & CEO')} of **{company_name}**) through the following official channels 🤝✨\n",
-    ]
-    if linkedin_url:
-        lines.append(f"- 🔗 **LinkedIn:** [{linkedin_url}]({linkedin_url})")
+    if asks_owner or is_how_followup:
+        lines = [
+            f"You can connect with **{ceo.get('name', 'Vishal Shah')}** ({ceo.get('title', 'Founder & CEO')} of **{company_name}**) through the following official channels 🤝✨\n",
+        ]
+        if linkedin_url:
+            lines.append(f"- 🔗 **LinkedIn:** [{linkedin_url}]({linkedin_url})")
+    else:
+        lines = [
+            f"You can connect with the **{company_name}** team directly through these official channels 🤝✨\n",
+        ]
+
     if official_email:
         lines.append(f"- 📧 **Email:** {official_email}")
-    if head_phone:
-        lines.append(f"- 📞 **Head Office:** {head_phone}")
     if sales_phone:
-        lines.append(f"- 💼 **Sales Inquiries:** {sales_phone}")
+        lines.append(f"- 💼 **Sales & Project Inquiries:** {sales_phone}")
+    if head_phone:
+        lines.append(f"- 📞 **Head Office (Ahmedabad):** {head_phone}")
+    if has_any_word(current_query, ("hr", "job", "career", "hiring", "join")) and (hr_email or hr_phone):
+        lines.append(f"- 🤝 **HR / Careers:** {hr_email} | {hr_phone}")
     return "\n".join(lines)
 
 
