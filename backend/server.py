@@ -593,15 +593,23 @@ HINGLISH_REPLACEMENTS = [
     (r"\b(kon|kaun)\s+(hai|ho)\b", "who is"),
     (r"\b(kahan|kaha|kidhar)\b", "where location address office"),
     (r"\b(banvani|banwani|banana|banwana)\b", "develop build"),
-    (r"\b(bata|batao|dikhao|dikha)\b", "show"),
+    (r"\b(bata|batao|bataiye|btao|btaiye|dikhao|dikha|dikhaiye)\b", "show share"),
     (r"\b(apna|apni|apne|tumhara|tumhari|aapka|aapki)\b", "your company"),
     (r"\b(kab)\b", "when started founded"),
     (r"\b(unhone|inhone)\b", "they"),
     (r"\b(koi)\b", "any"),
-    (r"\b(kitne|kitna)\b", "how many"),
+    (r"\b(kitne|kitna|kitni)\b", "how many"),
     (r"\b(sare|saare|sabhi|sab)\b", "all"),
     (r"\b(paisa|kharcha)\b", "payment pricing cost"),
-    (r"\b(kaise)\b", "how"),
+    (r"\b(kese|kaise|kesi|kaisi)\b", "how"),
+    (r"\b(konsi|kaunsi|konsa|kaunsa)\b", "which what"),
+    (r"\b(dete\s+ho|deta\s+hai|krte\s+ho|karte\s+ho|karwate\s+ho|banate\s+ho)\b", "do you provide offer"),
+    (r"\b(kru|karu|karun|karen|kare|karo|krte|karte|karta)\b", "do"),
+    (r"\b(ke\s+sath|ke\s+saath)\b", "with"),
+    (r"\b(connect|baat|milna|sampark)\b", "contact connect"),
+    (r"\b(kaam)\b", "work services"),
+    (r"\b(chahiye|chahte)\b", "want need"),
+    (r"\b(kya)\b", "what"),
 ]
 
 
@@ -892,7 +900,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     prev_query = user_msgs[-2] if len(user_msgs) >= 2 else ""
     has_topic = has_any_word(
         current_query,
-        ("branch", "branches", "office", "offices", "location", "locations", "address", "addresses", "owner", "ceo", "founder", "payment", "project", "projects", "website", "websites", "history", "contact", "email", "hr", "social", "instagram", "insta", "facebook", "fb", "linkedin", "twitter", "youtube", "pinterest", "profile", "profiles"),
+        ("branch", "branches", "office", "offices", "location", "locations", "address", "addresses", "owner", "ceo", "founder", "payment", "project", "projects", "website", "websites", "history", "contact", "connect", "email", "hr", "service", "services", "social", "instagram", "insta", "facebook", "fb", "linkedin", "twitter", "youtube", "pinterest", "profile", "profiles"),
     )
     is_followup = (not has_topic) and bool(
         re.search(r"\b(he|his|him|she|her|they|their|it|its|that|this|those|them|uska|uski|unke|iska|iski)\b", current_query.lower())
@@ -924,7 +932,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             f"Only share {hr_email} or {hr_phone} when asked about HR, jobs, joining, or careers; for general/business/CEO inquiries use {official_email} or {head_phone}, and only include contact info when relevant. "
             "For travel/ticket bookings, clarify Opti Matrix is an IT company. "
             "For social media questions, share Opti Matrix's official company social media links from Company Data — never refuse as 'personal profiles'. "
-            "Answer concisely in English using ONLY facts, emails, phones, URLs, and addresses in Company Data below, with 1-2 natural emojis. "
+            "Understand Hinglish queries (Hindi words written in English script) and reply clearly in English using ONLY facts, emails, phones, URLs, and addresses in Company Data below, with 1-2 natural emojis. "
             "Never invent details or use '[Insert ...]' placeholders.\n\n"
             f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
         )
@@ -945,6 +953,10 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         for m in messages[-MAX_HISTORY_MESSAGES:]
         if m.get("role") in {"user", "assistant"}
     ]
+    if trimmed_history and trimmed_history[-1]["role"] == "user":
+        raw_last = trimmed_history[-1]["content"].strip()
+        if current_query and current_query.lower() != raw_last.lower():
+            trimmed_history[-1]["content"] = f"{raw_last}\n[English intent: {current_query}]"
     return [{"role": "system", "content": system_prompt}, *trimmed_history], hit_sources
 
 
