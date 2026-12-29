@@ -8,34 +8,51 @@
     <link rel="icon" type="image/png" href="https://www.optimatrix.in/images/logo.png" />
     <style>
         :root {
-            --bg: #f8f9fb;
-            --sidebar: #f1f3f7;
+            --bg: #f7f8fb;
+            --sidebar: #eff2f7;
             --surface: #ffffff;
-            --text: #14171f;
-            --muted: #5e6678;
-            --border: #e2e6ee;
+            --surface-elevated: #ffffff;
+            --text: #12151c;
+            --muted: #5d6577;
+            --border: #e1e6ef;
             --accent: #c82333;
             --accent-hover: #a71d2a;
-            --user-bubble: #eef1f6;
-            --code-bg: #161922;
+            --accent-soft: rgba(200, 35, 51, .10);
+            --petal-blue: #0ea5e9;
+            --petal-indigo: #2b4c9b;
+            --petal-gold: #f59e0b;
+            --petal-lime: #a3c62c;
+            --petal-pink: #db2777;
+            --user-bubble: #eaeff7;
+            --code-bg: #141821;
             --code-text: #e6e9f0;
             --radius: 14px;
-            --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 20px rgba(15, 23, 42, .04);
+            --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+            --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 6px 20px rgba(15, 23, 42, .05);
+            --shadow-hover: 0 6px 22px rgba(15, 23, 42, .08), 0 2px 6px rgba(15, 23, 42, .04);
         }
 
         :root[data-theme="dark"] {
-            --bg: #0f1115;
-            --sidebar: #14171d;
-            --surface: #1b1f27;
-            --text: #eef1f6;
-            --muted: #939bb0;
-            --border: #282d38;
-            --accent: #e03142;
-            --accent-hover: #ff4757;
-            --user-bubble: #1e2430;
-            --code-bg: #0b0d11;
+            --bg: #0c0e13;
+            --sidebar: #12151c;
+            --surface: #181c25;
+            --surface-elevated: #1e232e;
+            --text: #eef1f7;
+            --muted: #929bb0;
+            --border: #252b38;
+            --accent: #e63946;
+            --accent-hover: #ff4d5a;
+            --accent-soft: rgba(230, 57, 70, .14);
+            --petal-blue: #38bdf8;
+            --petal-indigo: #4f6fd8;
+            --petal-gold: #fbbf24;
+            --petal-lime: #bef264;
+            --petal-pink: #f472b6;
+            --user-bubble: #1d2331;
+            --code-bg: #090b0f;
             --code-text: #e6e9f0;
-            --shadow: 0 2px 8px rgba(0, 0, 0, .35);
+            --shadow: 0 2px 10px rgba(0, 0, 0, .35);
+            --shadow-hover: 0 8px 26px rgba(0, 0, 0, .48);
         }
 
 
@@ -56,6 +73,51 @@
             font-size: 15px;
             line-height: 1.6;
             overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+            transition: background-color .28s var(--ease-out), color .28s var(--ease-out);
+        }
+
+        /* Flowing 5-petal brand spectrum bar at top */
+        .prism-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3.5px;
+            z-index: 50;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .prism-bar::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 200%;
+            height: 100%;
+            background: linear-gradient(90deg,
+                    var(--petal-indigo) 0%,
+                    var(--petal-blue) 12%,
+                    var(--petal-gold) 24%,
+                    var(--petal-lime) 36%,
+                    var(--petal-pink) 48%,
+                    var(--accent) 60%,
+                    var(--petal-blue) 74%,
+                    var(--petal-gold) 88%,
+                    var(--petal-indigo) 100%);
+            animation: prismSlide 6s linear infinite;
+            will-change: transform;
+        }
+
+        @keyframes prismSlide {
+            from {
+                transform: translate3d(0, 0, 0);
+            }
+
+            to {
+                transform: translate3d(-50%, 0, 0);
+            }
         }
 
         button {
@@ -65,7 +127,8 @@
         }
 
         button:focus-visible,
-        textarea:focus-visible {
+        textarea:focus-visible,
+        input:focus-visible {
             outline: 2px solid var(--accent);
             outline-offset: 2px;
         }
@@ -73,6 +136,7 @@
         .app {
             display: flex;
             height: 100%;
+            padding-top: 3px;
         }
 
         /* ---------- Sidebar ---------- */
@@ -85,7 +149,8 @@
             padding: 12px;
             gap: 12px;
             flex-shrink: 0;
-            transition: transform .25s ease, margin .25s ease;
+            contain: layout style;
+            transition: transform .28s var(--ease-out), margin-left .28s var(--ease-out), background-color .28s var(--ease-out), border-color .28s var(--ease-out);
         }
 
         .sidebar.collapsed {
@@ -108,11 +173,18 @@
             background: var(--surface);
             border: 1px solid var(--border);
             font-weight: 500;
-            transition: background .15s;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .03);
+            transition: background-color .18s var(--ease-out), border-color .18s var(--ease-out), transform .16s var(--ease-out);
         }
 
         .btn-new:hover {
-            background: var(--bg);
+            background: var(--surface-elevated);
+            border-color: var(--accent);
+            transform: translate3d(0, -1px, 0);
+        }
+
+        .btn-new:active {
+            transform: scale(.98);
         }
 
         .icon-btn {
@@ -123,23 +195,41 @@
             justify-content: center;
             border: none;
             background: transparent;
-            border-radius: 8px;
+            border-radius: 9px;
             color: var(--muted);
-            transition: background .15s, color .15s;
+            transition: background-color .18s var(--ease-out), color .18s var(--ease-out), transform .16s var(--ease-out);
         }
 
         .icon-btn:hover {
-            background: var(--bg);
+            background: var(--surface);
             color: var(--text);
+        }
+
+        .icon-btn:active {
+            transform: scale(.93);
+        }
+
+        .theme-icon {
+            transition: transform .35s var(--ease-out);
+        }
+
+        :root[data-theme="dark"] .theme-icon {
+            transform: rotate(180deg);
         }
 
         .search {
             width: 100%;
-            padding: 8px 10px;
+            padding: 8px 11px;
             border-radius: 10px;
             border: 1px solid var(--border);
             background: var(--surface);
             color: var(--text);
+            transition: border-color .18s var(--ease-out), background-color .28s var(--ease-out);
+        }
+
+        .search:focus {
+            outline: none;
+            border-color: var(--accent);
         }
 
         .chat-list {
@@ -153,17 +243,21 @@
         }
 
         .chat-section-label {
-            font-size: 12px;
+            font-size: 11.5px;
+            font-weight: 600;
+            letter-spacing: .04em;
+            text-transform: uppercase;
             color: var(--muted);
             padding: 10px 8px 4px;
         }
 
         .chat-item {
+            position: relative;
             display: flex;
             align-items: center;
             gap: 6px;
             padding: 8px 10px;
-            border-radius: 8px;
+            border-radius: 9px;
             cursor: pointer;
             font-size: 14px;
             color: var(--text);
@@ -171,14 +265,27 @@
             background: none;
             text-align: left;
             width: 100%;
+            transition: background-color .16s var(--ease-out), transform .16s var(--ease-out);
         }
 
         .chat-item:hover {
-            background: rgba(127, 127, 127, .12);
+            background: rgba(127, 127, 127, .10);
         }
 
         .chat-item.active {
-            background: rgba(127, 127, 127, .18);
+            background: var(--accent-soft);
+            font-weight: 500;
+        }
+
+        .chat-item.active::before {
+            content: "";
+            position: absolute;
+            left: 2px;
+            top: 7px;
+            bottom: 7px;
+            width: 3px;
+            border-radius: 3px;
+            background: linear-gradient(180deg, var(--petal-blue), var(--accent));
         }
 
         .chat-item span {
@@ -186,6 +293,7 @@
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            padding-left: 4px;
         }
 
         .chat-item .del {
@@ -197,6 +305,7 @@
             background: none;
             border: none;
             color: var(--muted);
+            transition: opacity .15s, color .15s, background-color .15s;
         }
 
         .chat-item:hover .del,
@@ -205,8 +314,8 @@
         }
 
         .chat-item .del:hover {
-            color: #d33;
-            background: rgba(211, 51, 51, .1);
+            color: var(--accent);
+            background: var(--accent-soft);
         }
 
         .sidebar-bottom {
@@ -221,7 +330,7 @@
             width: 32px;
             height: 32px;
             border-radius: 50%;
-            background: linear-gradient(135deg, var(--accent), #8b4a2f);
+            background: linear-gradient(135deg, var(--accent), var(--petal-indigo));
             color: #fff;
             display: flex;
             align-items: center;
@@ -252,37 +361,117 @@
             flex-direction: column;
             min-width: 0;
             position: relative;
+            overflow: hidden;
+        }
+
+        /* Lightweight 60fps canvas + GPU ambient glow */
+        #bgCanvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .ambient-glow {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .ambient-orb {
+            position: absolute;
+            border-radius: 50%;
+            opacity: .34;
+            will-change: transform;
+        }
+
+        :root[data-theme="dark"] .ambient-orb {
+            opacity: .22;
+        }
+
+        .ambient-orb.orb-1 {
+            width: 480px;
+            height: 480px;
+            top: -150px;
+            right: -110px;
+            background: radial-gradient(circle, rgba(200, 35, 51, .34) 0%, rgba(219, 39, 119, .14) 45%, transparent 72%);
+            animation: orbFloat1 11s ease-in-out infinite alternate;
+        }
+
+        .ambient-orb.orb-2 {
+            width: 520px;
+            height: 520px;
+            bottom: -170px;
+            left: -130px;
+            background: radial-gradient(circle, rgba(14, 165, 233, .32) 0%, rgba(245, 158, 11, .14) 45%, transparent 72%);
+            animation: orbFloat2 13s ease-in-out infinite alternate;
+        }
+
+        @keyframes orbFloat1 {
+            from {
+                transform: translate3d(0, 0, 0) scale(1);
+            }
+
+            to {
+                transform: translate3d(-48px, 36px, 0) scale(1.10);
+            }
+        }
+
+        @keyframes orbFloat2 {
+            from {
+                transform: translate3d(0, 0, 0) scale(1);
+            }
+
+            to {
+                transform: translate3d(46px, -36px, 0) scale(1.09);
+            }
         }
 
         .brand-bar {
             display: flex;
             align-items: center;
             gap: 10px;
-            padding: 12px 14px 4px;
+            padding: 10px 12px 2px;
         }
 
         .brand-logo {
             height: 28px;
             width: auto;
-            max-width: 160px;
+            max-width: 164px;
             object-fit: contain;
             display: block;
             background: #ffffff;
-            padding: 3px 8px;
-            border-radius: 6px;
+            padding: 4px 9px;
+            border-radius: 8px;
+            border: 1px solid rgba(15, 23, 42, .06);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+            transition: transform .2s var(--ease-out);
+        }
+
+        .brand-logo:hover {
+            transform: scale(1.02);
         }
 
         .topbar .brand-logo {
             height: 24px;
+            padding: 3px 8px;
         }
 
         .topbar {
+            position: relative;
+            z-index: 2;
             height: 56px;
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 10px;
             padding: 0 16px;
-            border-bottom: 1px solid transparent;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg);
+            transition: background-color .28s var(--ease-out), border-color .28s var(--ease-out);
         }
 
         .topbar .title {
@@ -297,12 +486,14 @@
             display: inline-flex;
             align-items: center;
             gap: 7px;
-            font-size: 13px;
+            font-size: 12.5px;
+            font-weight: 500;
             color: var(--muted);
-            padding: 5px 11px;
+            padding: 5px 12px;
             border-radius: 999px;
             border: 1px solid var(--border);
             background: var(--surface);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .03);
         }
 
         .status-dot {
@@ -310,13 +501,38 @@
             height: 7px;
             border-radius: 50%;
             background: #22c55e;
-            box-shadow: 0 0 0 2px rgba(34, 197, 94, .2);
+            position: relative;
+        }
+
+        .status-dot::after {
+            content: "";
+            position: absolute;
+            inset: -3px;
+            border-radius: 50%;
+            background: rgba(34, 197, 94, .45);
+            animation: statusPulse 2.4s var(--ease-out) infinite;
+        }
+
+        @keyframes statusPulse {
+            0% {
+                transform: scale(.75);
+                opacity: .85;
+            }
+
+            70%,
+            100% {
+                transform: scale(1.9);
+                opacity: 0;
+            }
         }
 
         .messages {
+            position: relative;
+            z-index: 1;
             flex: 1;
             overflow-y: auto;
             scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch;
         }
 
         .messages-inner {
@@ -325,54 +541,269 @@
             padding: 24px 20px 160px;
         }
 
+        /* ---------- Empty State & Petal Bloom ---------- */
         .empty {
-            margin-top: 10vh;
+            margin-top: 6vh;
             text-align: center;
         }
 
+        .empty-hero {
+            position: relative;
+            width: 108px;
+            height: 108px;
+            margin: 0 auto 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .hero-halo {
+            position: absolute;
+            inset: 2px;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg,
+                    rgba(14, 165, 233, .65),
+                    rgba(245, 158, 11, .60),
+                    rgba(163, 198, 44, .60),
+                    rgba(219, 39, 119, .65),
+                    rgba(200, 35, 51, .70),
+                    rgba(14, 165, 233, .65));
+            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 2.5px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 2.5px));
+            animation: haloSpin 6s linear infinite;
+            will-change: transform;
+        }
+
+        .hero-halo-pulse {
+            position: absolute;
+            inset: -6px;
+            border-radius: 50%;
+            border: 2px solid rgba(200, 35, 51, .22);
+            animation: haloPulse 2.6s var(--ease-out) infinite;
+            will-change: transform, opacity;
+            pointer-events: none;
+        }
+
+        @keyframes haloPulse {
+            0% {
+                transform: scale(.86);
+                opacity: .85;
+            }
+            100% {
+                transform: scale(1.28);
+                opacity: 0;
+            }
+        }
+
+        @keyframes haloSpin {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .empty-emblem {
+            position: relative;
+            width: 78px;
+            height: 78px;
+            border-radius: 50%;
+            background: #ffffff;
+            padding: 10px;
+            box-shadow: var(--shadow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            animation: emblemFloat 3.6s ease-in-out infinite;
+            will-change: transform;
+        }
+
+        @keyframes emblemFloat {
+
+            0%,
+            100% {
+                transform: translate3d(0, 0, 0) scale(1);
+            }
+
+            50% {
+                transform: translate3d(0, -6px, 0) scale(1.03);
+            }
+        }
+
+        .empty-emblem img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: left center;
+            display: block;
+        }
+
         .empty-logo {
-            height: 42px;
+            height: 40px;
             width: auto;
             object-fit: contain;
             background: #ffffff;
             padding: 6px 14px;
             border-radius: 10px;
+            border: 1px solid rgba(15, 23, 42, .06);
             box-shadow: var(--shadow);
-            margin: 0 auto 18px;
+            margin: 0 auto 16px;
             display: block;
+            opacity: 0;
+            animation: riseIn .45s var(--ease-out) .12s forwards;
         }
 
         .empty h1 {
-            font-weight: 600;
-            letter-spacing: -0.02em;
+            font-weight: 700;
+            letter-spacing: -0.025em;
             font-size: 30px;
-            margin: 0 0 8px;
+            margin: 0 0 6px;
+            opacity: 0;
+            animation: riseIn .45s var(--ease-out) .18s forwards;
         }
 
-        .empty p {
+        .empty .brand-opti {
+            color: var(--text);
+        }
+
+        .empty .brand-matrix {
+            background: linear-gradient(90deg, var(--accent), var(--petal-pink), var(--petal-gold), var(--accent));
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: textShimmer 5s linear infinite;
+        }
+
+        @keyframes textShimmer {
+            from { background-position: 0% center; }
+            to { background-position: 200% center; }
+        }
+
+        .empty .tagline {
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin: 0 0 10px;
+            opacity: 0;
+            animation: riseIn .45s var(--ease-out) .22s forwards;
+        }
+
+        .empty p.subtitle {
             color: var(--muted);
             margin: 0 0 28px;
+            opacity: 0;
+            animation: riseIn .45s var(--ease-out) .26s forwards;
+        }
+
+        @keyframes riseIn {
+            from {
+                opacity: 0;
+                transform: translate3d(0, 12px, 0);
+            }
+
+            to {
+                opacity: 1;
+                transform: translate3d(0, 0, 0);
+            }
         }
 
         .suggestions {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 10px;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        @media (max-width: 620px) {
+            .suggestions {
+                grid-template-columns: 1fr;
+            }
         }
 
         .suggestion {
+            position: relative;
             text-align: left;
-            padding: 14px;
-            border-radius: 12px;
+            padding: 15px 15px 15px 18px;
+            border-radius: 13px;
             background: var(--surface);
             border: 1px solid var(--border);
             box-shadow: var(--shadow);
-            transition: transform .15s, border-color .15s;
+            overflow: hidden;
+            opacity: 0;
+            animation: riseIn .45s var(--ease-out) forwards;
+            transition: transform .22s var(--ease-out), border-color .22s var(--ease-out), box-shadow .22s var(--ease-out);
+        }
+
+        .suggestion::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -75%;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .32), transparent);
+            transform: skewX(-20deg);
+            pointer-events: none;
+            transition: transform .55s var(--ease-out);
+        }
+
+        :root[data-theme="dark"] .suggestion::after {
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .08), transparent);
+        }
+
+        .suggestion:hover::after {
+            transform: translate3d(380%, 0, 0) skewX(-20deg);
+        }
+
+        .suggestion:nth-child(1) {
+            animation-delay: .30s;
+            --card-accent: var(--petal-blue);
+        }
+
+        .suggestion:nth-child(2) {
+            animation-delay: .36s;
+            --card-accent: var(--petal-gold);
+        }
+
+        .suggestion:nth-child(3) {
+            animation-delay: .42s;
+            --card-accent: var(--petal-pink);
+        }
+
+        .suggestion:nth-child(4) {
+            animation-delay: .48s;
+            --card-accent: var(--accent);
+        }
+
+        .suggestion::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3.5px;
+            background: var(--card-accent, var(--accent));
+            opacity: .75;
+            transition: opacity .2s var(--ease-out), transform .2s var(--ease-out);
         }
 
         .suggestion:hover {
-            transform: translateY(-1px);
-            border-color: var(--accent);
+            transform: translate3d(0, -3px, 0);
+            border-color: var(--card-accent, var(--accent));
+            box-shadow: var(--shadow-hover);
+        }
+
+        .suggestion:hover::before {
+            opacity: 1;
+        }
+
+        .suggestion:active {
+            transform: translate3d(0, -1px, 0) scale(.985);
         }
 
         .suggestion b {
@@ -384,31 +815,34 @@
         .suggestion small {
             color: var(--muted);
             font-size: 13px;
+            line-height: 1.45;
+            display: block;
         }
 
+        /* ---------- Messages ---------- */
         .msg {
             display: flex;
             gap: 12px;
-            margin-bottom: 26px;
-            animation: fadeIn .25s ease;
+            margin-bottom: 24px;
+            animation: msgIn .28s var(--ease-out);
         }
 
-        @keyframes fadeIn {
+        @keyframes msgIn {
             from {
                 opacity: 0;
-                transform: translateY(6px);
+                transform: translate3d(0, 10px, 0);
             }
 
             to {
                 opacity: 1;
-                transform: none;
+                transform: translate3d(0, 0, 0);
             }
         }
 
         .msg .who {
-            width: 30px;
-            height: 30px;
-            border-radius: 8px;
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
             flex-shrink: 0;
             display: flex;
             align-items: center;
@@ -418,10 +852,19 @@
         }
 
         .msg.assistant .who {
-            background: linear-gradient(135deg, #c82333, #304090);
-            color: #fff;
-            font-size: 11px;
-            letter-spacing: 0.02em;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, .06);
+            padding: 4px;
+            overflow: hidden;
+        }
+
+        .msg.assistant .who img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: left center;
+            display: block;
         }
 
         .msg.user .who {
@@ -437,11 +880,12 @@
 
         .msg.user .body {
             background: var(--user-bubble);
-            padding: 10px 14px;
+            padding: 10px 15px;
             border-radius: var(--radius);
             display: inline-block;
             max-width: 100%;
             white-space: pre-wrap;
+            border: 1px solid var(--border);
         }
 
         .msg.user {
@@ -573,7 +1017,7 @@
 
         .typing-dots {
             display: inline-flex;
-            gap: 4px;
+            gap: 5px;
             align-items: center;
         }
 
@@ -581,16 +1025,33 @@
             width: 7px;
             height: 7px;
             border-radius: 50%;
-            background: var(--muted);
-            animation: bounce 1.2s infinite ease-in-out;
+            animation: bounce 1.15s infinite var(--ease-out);
+            will-change: transform, opacity;
+        }
+
+        .typing i:nth-child(1) {
+            background: var(--petal-blue);
+            animation-delay: 0s;
         }
 
         .typing i:nth-child(2) {
-            animation-delay: .15s;
+            background: var(--petal-gold);
+            animation-delay: .12s;
         }
 
         .typing i:nth-child(3) {
-            animation-delay: .3s;
+            background: var(--petal-lime);
+            animation-delay: .24s;
+        }
+
+        .typing i:nth-child(4) {
+            background: var(--petal-pink);
+            animation-delay: .36s;
+        }
+
+        .typing i:nth-child(5) {
+            background: var(--accent);
+            animation-delay: .48s;
         }
 
         @keyframes bounce {
@@ -598,12 +1059,12 @@
             0%,
             80%,
             100% {
-                transform: scale(.6);
-                opacity: .4;
+                transform: translate3d(0, 0, 0) scale(.65);
+                opacity: .45;
             }
 
             40% {
-                transform: scale(1);
+                transform: translate3d(0, -4px, 0) scale(1.08);
                 opacity: 1;
             }
         }
@@ -614,8 +1075,9 @@
             left: 0;
             right: 0;
             bottom: 0;
+            z-index: 3;
             padding: 12px 20px 18px;
-            background: linear-gradient(to bottom, transparent, var(--bg) 30%);
+            background: linear-gradient(to bottom, transparent, var(--bg) 32%);
             pointer-events: none;
         }
 
@@ -628,7 +1090,7 @@
             border-radius: 18px;
             box-shadow: var(--shadow);
             padding: 10px 10px 8px 16px;
-            transition: border-color .15s, box-shadow .15s;
+            transition: border-color .2s var(--ease-out), box-shadow .2s var(--ease-out), background-color .28s var(--ease-out);
         }
 
         .queue-bar {
@@ -644,6 +1106,7 @@
         }
 
         .queue-item {
+            pointer-events: auto;
             display: inline-flex;
             align-items: center;
             gap: 6px;
@@ -655,6 +1118,19 @@
             font-size: 12.5px;
             color: var(--text);
             box-shadow: var(--shadow);
+            animation: popIn .2s var(--ease-out);
+        }
+
+        @keyframes popIn {
+            from {
+                opacity: 0;
+                transform: scale(.9) translate3d(0, 4px, 0);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1) translate3d(0, 0, 0);
+            }
         }
 
         .queue-item b {
@@ -684,7 +1160,7 @@
 
         .composer:focus-within {
             border-color: var(--accent);
-            box-shadow: 0 0 0 3px rgba(200, 35, 51, .16);
+            box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow);
         }
 
         .composer textarea {
@@ -719,20 +1195,21 @@
             height: 36px;
             border-radius: 10px;
             border: none;
-            background: var(--accent);
+            background: linear-gradient(135deg, var(--accent), #a71d2a);
             color: #fff;
             display: flex;
             align-items: center;
             justify-content: center;
-            transition: background .15s, opacity .15s, transform .1s;
+            transition: transform .16s var(--ease-out), opacity .16s var(--ease-out), filter .16s;
         }
 
         .send:hover:not(:disabled) {
-            background: var(--accent-hover);
+            filter: brightness(1.08);
+            transform: translate3d(0, -1px, 0);
         }
 
         .send:active:not(:disabled) {
-            transform: scale(.95);
+            transform: scale(.93);
         }
 
         .send:disabled {
@@ -752,26 +1229,50 @@
         .scroll-bottom {
             position: absolute;
             left: 50%;
-            transform: translateX(-50%);
-            bottom: 110px;
-            width: 34px;
-            height: 34px;
+            bottom: 112px;
+            width: 36px;
+            height: 36px;
             border-radius: 50%;
             background: var(--surface);
             border: 1px solid var(--border);
             box-shadow: var(--shadow);
-            display: none;
+            display: flex;
             align-items: center;
             justify-content: center;
             z-index: 5;
+            opacity: 0;
+            pointer-events: none;
+            transform: translate3d(-50%, 10px, 0) scale(.9);
+            transition: opacity .2s var(--ease-out), transform .2s var(--ease-out), border-color .18s;
         }
 
         .scroll-bottom.show {
-            display: flex;
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate3d(-50%, 0, 0) scale(1);
+        }
+
+        .scroll-bottom:hover {
+            border-color: var(--accent);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            *,
+            *::before,
+            *::after {
+                animation-duration: .01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .01ms !important;
+            }
         }
 
         .menu-toggle {
             display: none;
+        }
+
+        .sidebar.collapsed~.main .menu-toggle {
+            display: inline-flex;
         }
 
         /* ---------- Responsive ---------- */
@@ -826,6 +1327,7 @@
 </head>
 
 <body>
+    <div class="prism-bar" aria-hidden="true"></div>
     <div class="app">
         <aside class="sidebar" id="sidebar">
             <div class="brand-bar">
@@ -852,7 +1354,8 @@
                 <div class="avatar">U</div>
                 <div class="user-meta"><b>You</b><small>Free plan</small></div>
                 <button class="icon-btn" id="themeToggle" title="Toggle theme" aria-label="Toggle theme">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg class="theme-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
                         <circle cx="12" cy="12" r="4" />
                         <path
                             d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
@@ -862,6 +1365,11 @@
         </aside>
 
         <main class="main">
+            <div class="ambient-glow" aria-hidden="true">
+                <div class="ambient-orb orb-1"></div>
+                <div class="ambient-orb orb-2"></div>
+            </div>
+            <canvas id="bgCanvas" aria-hidden="true"></canvas>
             <header class="topbar">
                 <button class="icon-btn menu-toggle" id="openSidebar" aria-label="Open sidebar">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -871,7 +1379,6 @@
                 </button>
                 <img class="brand-logo" src="https://www.optimatrix.in/images/logo.png" alt="Opti Matrix" />
                 <div class="title" id="chatTitle">New chat</div>
-                <div class="model-pill"><span class="status-dot"></span>Qwen3-1.7B · Company RAG</div>
             </header>
 
             <div class="messages" id="messages">
@@ -1054,6 +1561,8 @@
                 });
             }
 
+            const LOGO_ICON_HTML = `<img src="https://www.optimatrix.in/images/logo.png" alt="Opti Matrix" />`;
+
             function renderMessages(scroll = true) {
                 const chat = active();
                 inner.innerHTML = "";
@@ -1062,7 +1571,7 @@
                 if (!chat || chat.messages.length === 0) {
                     const empty = document.createElement("div");
                     empty.className = "empty";
-                    empty.innerHTML = `<img class="empty-logo" src="https://www.optimatrix.in/images/logo.png" alt="Opti Matrix" /><h1>Opti Matrix AI Assistant</h1><p>Ask anything about Opti Matrix Solutions — leadership, projects, services, or policies.</p>
+                    empty.innerHTML = `<div class="empty-hero"><div class="hero-halo-pulse"></div><div class="hero-halo"></div><div class="empty-emblem">${LOGO_ICON_HTML}</div></div><h1><span class="brand-opti">Opti</span> <span class="brand-matrix">Matrix</span> AI Assistant</h1><div class="tagline">Turns idea into Reality</div><p class="subtitle">Ask anything about Opti Matrix Solutions — leadership, projects, services, or policies.</p>
         <div class="suggestions"></div>`;
                     const grid = empty.querySelector(".suggestions");
                     SUGGESTIONS.forEach((s) => {
@@ -1087,7 +1596,11 @@
                 wrap.className = "msg " + m.role;
                 const who = document.createElement("div");
                 who.className = "who";
-                who.textContent = m.role === "user" ? "U" : "OM";
+                if (m.role === "user") {
+                    who.textContent = "U";
+                } else {
+                    who.innerHTML = LOGO_ICON_HTML;
+                }
                 const body = document.createElement("div");
                 body.className = "body";
 
@@ -1102,7 +1615,7 @@
                 }
 
                 if (m.pending) {
-                    body.innerHTML = `<div class="typing"><span>Opti Matrix AI is typing</span><span class="typing-dots"><i></i><i></i><i></i></span></div>`;
+                    body.innerHTML = `<div class="typing"><span>Opti Matrix AI is thinking</span><span class="typing-dots"><i></i><i></i><i></i><i></i><i></i></span></div>`;
                 } else {
                     body.innerHTML = renderMarkdown(m.content);
                 }
@@ -1329,24 +1842,29 @@
                 }
             }
 
+            let renderRaf = 0;
             function rerenderLast() {
-                const chat = active();
-                if (!chat) return;
-                const last = inner.lastElementChild;
-                const idx = chat.messages.length - 1;
-                const msg = chat.messages[idx];
-                if (last && last.classList.contains("msg") && msg) {
-                    const body = last.querySelector(".body");
-                    if (body) {
-                        body.innerHTML = renderMarkdown(msg.content);
-                        scrollToBottom(false);
-                        return;
+                if (renderRaf) return;
+                renderRaf = requestAnimationFrame(() => {
+                    renderRaf = 0;
+                    const chat = active();
+                    if (!chat) return;
+                    const last = inner.lastElementChild;
+                    const idx = chat.messages.length - 1;
+                    const msg = chat.messages[idx];
+                    if (last && last.classList.contains("msg") && msg) {
+                        const body = last.querySelector(".body");
+                        if (body) {
+                            body.innerHTML = renderMarkdown(msg.content);
+                            scrollToBottom(false);
+                            return;
+                        }
                     }
-                }
-                const node = buildMessage(msg, idx);
-                if (last && last.classList.contains("msg")) inner.replaceChild(node, last);
-                else inner.appendChild(node);
-                scrollToBottom(false);
+                    const node = buildMessage(msg, idx);
+                    if (last && last.classList.contains("msg")) inner.replaceChild(node, last);
+                    else inner.appendChild(node);
+                    scrollToBottom(false);
+                });
             }
 
             function stopStreaming() {
@@ -1435,6 +1953,119 @@
             renderMessages(false);
             updateSendState();
             input.focus();
+
+            // ---------- 60fps Interactive Petal & Constellation Canvas ----------
+            const canvas = document.getElementById("bgCanvas");
+            const ctx = canvas && canvas.getContext("2d");
+            const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            if (canvas && ctx && !reduceMotion) {
+                const COLORS = [
+                    "rgba(14, 165, 233, 0.34)",   // Blue
+                    "rgba(245, 158, 11, 0.30)",   // Gold
+                    "rgba(163, 198, 44, 0.30)",   // Lime
+                    "rgba(219, 39, 119, 0.30)",   // Pink
+                    "rgba(200, 35, 51, 0.34)"     // Crimson
+                ];
+                let w = 0, h = 0, dpr = 1;
+                const particles = [];
+                const COUNT = 32;
+                const mouse = { x: -9999, y: -9999 };
+
+                function resize() {
+                    const rect = canvas.parentElement.getBoundingClientRect();
+                    dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    w = rect.width;
+                    h = rect.height;
+                    canvas.width = w * dpr;
+                    canvas.height = h * dpr;
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+
+                function makeParticle(randomY) {
+                    return {
+                        x: Math.random() * (w || 800),
+                        y: randomY ? Math.random() * (h || 600) : (h || 600) + 24,
+                        vx: (Math.random() - 0.5) * 0.42,
+                        vy: -(0.30 + Math.random() * 0.50),
+                        r: 5 + Math.random() * 9,
+                        rot: Math.random() * Math.PI * 2,
+                        vrot: (Math.random() - 0.5) * 0.018,
+                        color: COLORS[Math.floor(Math.random() * COLORS.length)]
+                    };
+                }
+
+                resize();
+                for (let i = 0; i < COUNT; i++) particles.push(makeParticle(true));
+                window.addEventListener("resize", resize, { passive: true });
+                canvas.parentElement.addEventListener("mousemove", (e) => {
+                    const rect = canvas.getBoundingClientRect();
+                    mouse.x = e.clientX - rect.left;
+                    mouse.y = e.clientY - rect.top;
+                }, { passive: true });
+                canvas.parentElement.addEventListener("mouseleave", () => {
+                    mouse.x = -9999;
+                    mouse.y = -9999;
+                }, { passive: true });
+
+                let rafId = 0;
+                function tick() {
+                    if (!document.hidden) {
+                        ctx.clearRect(0, 0, w, h);
+                        const isDark = document.documentElement.dataset.theme === "dark";
+                        const lineColor = isDark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.05)";
+
+                        for (let i = 0; i < particles.length; i++) {
+                            const p = particles[i];
+                            // Gentle mouse repulsion for interactive feel
+                            const dx = p.x - mouse.x;
+                            const dy = p.y - mouse.y;
+                            const dist2 = dx * dx + dy * dy;
+                            if (dist2 < 14400 && dist2 > 1) {
+                                const dist = Math.sqrt(dist2);
+                                const force = (120 - dist) / 120 * 0.65;
+                                p.x += (dx / dist) * force;
+                                p.y += (dy / dist) * force;
+                            }
+
+                            p.x += p.vx;
+                            p.y += p.vy;
+                            p.rot += p.vrot;
+                            if (p.y < -28 || p.x < -28 || p.x > w + 28) {
+                                particles[i] = makeParticle(false);
+                                continue;
+                            }
+
+                            // Subtle constellation connections
+                            for (let j = i + 1; j < particles.length; j++) {
+                                const q = particles[j];
+                                const cx = p.x - q.x;
+                                const cy = p.y - q.y;
+                                if (cx * cx + cy * cy < 11000) {
+                                    ctx.strokeStyle = lineColor;
+                                    ctx.lineWidth = 1;
+                                    ctx.beginPath();
+                                    ctx.moveTo(p.x, p.y);
+                                    ctx.lineTo(q.x, q.y);
+                                    ctx.stroke();
+                                }
+                            }
+
+                            ctx.save();
+                            ctx.translate(p.x, p.y);
+                            ctx.rotate(p.rot);
+                            ctx.fillStyle = p.color;
+                            ctx.beginPath();
+                            ctx.moveTo(0, -p.r);
+                            ctx.quadraticCurveTo(p.r * 0.9, 0, 0, p.r);
+                            ctx.quadraticCurveTo(-p.r * 0.9, 0, 0, -p.r);
+                            ctx.fill();
+                            ctx.restore();
+                        }
+                    }
+                    rafId = requestAnimationFrame(tick);
+                }
+                rafId = requestAnimationFrame(tick);
+            }
         })();
     </script>
 </body>

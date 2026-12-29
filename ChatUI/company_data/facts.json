@@ -1,24 +1,6 @@
 {
   "company_name": "Opti Matrix Solutions",
   "official_email": "info@optimatrix.in",
-  "official_websites": [
-    { "label": "Optimatrix", "url": "https://www.optimatrix.in/" },
-    { "label": "OptiInfo", "url": "https://www.optiinfo.com/" }
-  ],
-  "services": [
-    "Mobile App Development (iOS & Android)",
-    "Web Application Development",
-    "Custom Software Development",
-    "Website Development (Corporate, eCommerce, WordPress, PHP, Vue.js, HTML5)",
-    "UI/UX Design & Development",
-    "IT Consulting & Maintenance Support"
-  ],
-  "history_summary": [
-    "2010: Opti Matrix Solutions began as an IT Solution Provider focusing on optimizing complex IT solutions; official website launched in October 2010.",
-    "2011: Started serving Indian customers as a local IT Service Provider (May 2011).",
-    "2013–2014: Expanded globally with branch offices in South Africa (August 2013) and Australia (August 2014).",
-    "Today: Delivered 500+ successful web and mobile app projects globally under Founder & CEO Vishal Shah."
-  ],
   "hr_email": "hr@optiinfo.com",
   "head_office_phone": "+91 81283 61116",
   "sales_phone": "+91 75750 58824",
@@ -26,7 +8,11 @@
   "offices": [
     {
       "key": "head_office",
-      "keywords": ["head office", "ahmedabad", "main office"],
+      "keywords": [
+        "head office",
+        "ahmedabad",
+        "main office"
+      ],
       "heading": "Opti Matrix Solutions — Head Office (Ahmedabad)",
       "short_label": "Head Office (Ahmedabad, India)",
       "address": "706, Indraprastha Corporate, Corporate Road, Opp. Shell Petrol Pump, Prahlad Nagar, Ahmedabad, Gujarat 380015",
@@ -36,7 +22,9 @@
     },
     {
       "key": "bhuj",
-      "keywords": ["bhuj"],
+      "keywords": [
+        "bhuj"
+      ],
       "heading": "Opti Matrix Solutions — Bhuj Branch",
       "short_label": "Bhuj Branch (India)",
       "address": "207, Merry Rajaram Complex, Hospital Road, Vijay Nagar, Bhuj, Gujarat 370001",
@@ -46,7 +34,12 @@
     },
     {
       "key": "usa",
-      "keywords": ["usa", "united states", "jersey", "jersey city"],
+      "keywords": [
+        "usa",
+        "united states",
+        "jersey",
+        "jersey city"
+      ],
       "heading": "Opti Matrix Solutions — USA Office",
       "short_label": "USA Office",
       "address": "79 Columbia Ave, Apt 3, Jersey City, NJ 07307, United States",
@@ -56,7 +49,10 @@
     },
     {
       "key": "south_africa",
-      "keywords": ["south africa", "pretoria"],
+      "keywords": [
+        "south africa",
+        "pretoria"
+      ],
       "heading": "Opti Matrix Solutions — South Africa Office",
       "short_label": "South Africa Office",
       "address": "325 Esseln Street, Pretoria 0002, South Africa",
@@ -78,12 +74,42 @@
     "📋 All development costs are clearly outlined in your proposal. Third-party expenses (domain, hosting, external APIs) are discussed upfront and typically managed directly by the client."
   ],
   "social_links": [
-    { "icon": "📸", "label": "Instagram", "url": "https://www.instagram.com/optiinfo", "handle": "@optiinfo" },
-    { "icon": "📘", "label": "Facebook", "url": "https://www.facebook.com/OptiMatrix", "handle": "" },
-    { "icon": "🐦", "label": "Twitter / X", "url": "https://twitter.com/optiinfo", "handle": "@optiinfo" },
-    { "icon": "💼", "label": "LinkedIn", "url": "https://www.linkedin.com/company/opti-matrix", "handle": "" },
-    { "icon": "▶️", "label": "YouTube", "url": "https://www.youtube.com/@OptiMatrix", "handle": "" },
-    { "icon": "📌", "label": "Pinterest", "url": "https://www.pinterest.com/optiinfo", "handle": "" }
+    {
+      "icon": "📸",
+      "label": "Instagram",
+      "url": "https://www.instagram.com/optiinfo",
+      "handle": "@optiinfo"
+    },
+    {
+      "icon": "📘",
+      "label": "Facebook",
+      "url": "https://www.facebook.com/OptiMatrix",
+      "handle": ""
+    },
+    {
+      "icon": "🐦",
+      "label": "Twitter / X",
+      "url": "https://twitter.com/optiinfo",
+      "handle": "@optiinfo"
+    },
+    {
+      "icon": "💼",
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/company/opti-matrix",
+      "handle": ""
+    },
+    {
+      "icon": "▶️",
+      "label": "YouTube",
+      "url": "https://www.youtube.com/@OptiMatrix",
+      "handle": ""
+    },
+    {
+      "icon": "📌",
+      "label": "Pinterest",
+      "url": "https://www.pinterest.com/optiinfo",
+      "handle": ""
+    }
   ],
   "portfolio": {
     "web_url": "https://www.optimatrix.in/portfolio",
