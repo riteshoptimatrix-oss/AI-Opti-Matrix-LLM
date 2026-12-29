@@ -694,7 +694,7 @@ def try_fast_project_response(messages: list[dict[str, Any]]) -> str | None:
     asks_list = has_any_word(
         user_query,
         (
-            "all", "list", "show", "send", "what", "built", "developed",
+            "all", "list", "show", "send", "what", "which", "built", "developed", "created", "made",
             "how many", "display", "link", "links", "portfolio", "eportfolio",
         ),
     )
@@ -1300,12 +1300,13 @@ class RagHandler(BaseHTTPRequestHandler):
             self._log_request(request_id, "memory", [], start_time, None)
             return
 
+        project_text = try_fast_project_response(messages)
+        if project_text is not None:
+            self._send_fast_response(project_text, model_name, stream)
+            self._log_request(request_id, "project", [], start_time, None)
+            return
+
         if ENABLE_FAQ_FAST_PATH:
-            project_text = try_fast_project_response(messages)
-            if project_text is not None:
-                self._send_fast_response(project_text, model_name, stream)
-                self._log_request(request_id, "project", [], start_time, None)
-                return
 
             social_text = try_fast_social_response(messages)
             if social_text is not None:
