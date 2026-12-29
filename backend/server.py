@@ -590,6 +590,7 @@ def try_fast_memory_response(
 
 HINGLISH_REPLACEMENTS = [
     (r"\b(tu|tum|aap|ap)\s+(kon|kaun)\s+(hai|ho)\b", "who are you"),
+    (r"\b(kon|kaun)\s+(hai|ho)\s+(tu|tum|aap|ap)\b", "who are you"),
     (r"\b(tere|tumhare|aapke)\s+(bare|baare)\s+me\b", "about you opti matrix"),
     (r"\b(puchu|poochu|puchhu|pooch)\b", "ask"),
     (r"\b(kon|kaun)\s+(hai|ho)\b", "who is"),
@@ -1115,11 +1116,17 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
                 )
                 return [{"role": "system", "content": out_of_scope_sys}, {"role": "user", "content": current_query}], []
 
+        core_facts = (
+            f"CEO/Founder/Owner: {ceo.get('name', 'Vishal Shah')} | "
+            "Offices (4): Ahmedabad & Bhuj (India), Jersey City (USA), Pretoria (South Africa) | "
+            f"Email: {official_email} | Sales: {sales_phone} | Head Office: {head_phone}"
+        )
         system_prompt = (
-            f"You are the AI Assistant of {company_name} (IT, Web & Mobile App Development). "
-            "Answer clearly in a warm Gemini-style using ONLY facts, addresses, emails, phones, and URLs from Company Data below — never invent or substitute URLs, and never answer external/general-knowledge questions outside Company Data. "
+            f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
+            "Answer clearly in a warm Gemini-style using ONLY facts, addresses, emails, phones, and URLs from Core Facts and Company Data below — never invent or substitute URLs or owners, and never answer external/general-knowledge questions outside Company Data. "
             "Reply in the user's language/script (use ONLY A-Z Latin letters for English/Hinglish, never Bengali). "
             "Keep answers concise with clean bullet points.\n\n"
+            f"Core Facts: {core_facts}\n\n"
             f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
         )
     else:
