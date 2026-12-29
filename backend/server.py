@@ -1185,7 +1185,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         who_are_you_sys = (
             f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             + (f"The user talking to you is {user_name}; YOU are NOT {user_name}. " if user_name else "")
-            + "Introduce yourself clearly in 1-2 short sentences as the AI Assistant of Opti Matrix Solutions and ask how you can help. "
+            + f"Reply in the FIRST PERSON starting with 'I am the official AI Assistant of {company_name}' (NEVER say 'You are' or 'You're an AI assistant'), mention you help with {company_name}'s IT, Web & Mobile App services, and ask how you can help. "
             "Use ONLY English/Latin letters (A-Z)."
         )
         return [{"role": "system", "content": who_are_you_sys}, {"role": "user", "content": current_query}], []
@@ -1262,19 +1262,25 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
                 f"[Source: {h['source']}]\n{h['text']}" for h in hits
             )[:1400]
 
-        # If user asks "who is X" and X is not in retrieved Company Data, refuse out-of-scope
+        # If user asks "who is X" or sends a bare 1-3 word external name/topic (e.g. "ratan tata")
+        # and none of its words appear as whole words in retrieved Company Data, refuse out-of-scope.
         who_m = re.match(r"^\s*who\s+(?:is|was|are)\s+([a-z][a-z\s]{1,40})\??\s*$", search_query.lower())
-        if who_m:
-            subject = who_m.group(1).strip()
-            subj_words = [w for w in subject.split() if len(w) >= 3 and w not in {"the", "you", "your", "ceo", "founder", "owner", "opti", "matrix"}]
-            if subj_words and not any(re.search(rf"\b{re.escape(w)}\b", context_blocks.lower()) for w in subj_words):
-                out_of_scope_sys = (
-                    f"You ARE the official AI Assistant of {company_name}. "
-                    f"Politely tell the user in 1-2 short sentences that you can only answer questions about {company_name} (services, projects, leadership, offices, and contact) and do not have information on that external topic, and invite them to ask about {company_name} or contact {official_email}. "
-                    "CRITICAL: Do NOT answer the question or provide any external facts, and never say you are not part of Opti Matrix. "
-                    "Use ONLY English/Latin letters (A-Z) if they wrote in English/Hinglish."
-                )
-                return [{"role": "system", "content": out_of_scope_sys}, {"role": "user", "content": current_query}], []
+        bare_words = [
+            w for w in tokenize(search_query)
+            if len(w) >= 3 and w not in {"the", "you", "your", "ceo", "founder", "owner", "opti", "matrix", "hi", "hello"}
+        ] if (not has_topic and len(search_query.split()) <= 3) else []
+        check_words = (
+            [w for w in who_m.group(1).strip().split() if len(w) >= 3 and w not in {"the", "you", "your", "ceo", "founder", "owner", "opti", "matrix"}]
+            if who_m else bare_words
+        )
+        if check_words and not any(re.search(rf"\b{re.escape(w)}\b", context_blocks.lower()) for w in check_words):
+            out_of_scope_sys = (
+                f"You ARE the official AI Assistant of {company_name}. "
+                f"Politely tell the user in 1-2 short sentences that you can only answer questions about {company_name} (services, projects, leadership, offices, and contact) and do not have information on that external topic, and invite them to ask about {company_name} or contact {official_email}. "
+                "CRITICAL: Do NOT answer the question or provide any external facts, and never say you are not part of Opti Matrix. "
+                "Use ONLY English/Latin letters (A-Z) if they wrote in English/Hinglish."
+            )
+            return [{"role": "system", "content": out_of_scope_sys}, {"role": "user", "content": current_query}], []
 
         core_facts = (
             f"CEO/Founder/Owner: {ceo.get('name', 'Vishal Shah')} | "
