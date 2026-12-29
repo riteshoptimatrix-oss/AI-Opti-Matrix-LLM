@@ -1222,7 +1222,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
 
     is_casual_greeting = (not has_topic) and bool(
         re.search(
-            r"^\s*(hi|hello|hey|hii|helo|good\s+(morning|afternoon|evening)|are\s+you\s+(still\s+)?there|still\s+there|how\s+are\s+you|kaise\s+ho)\b",
+            r"^\s*(hi|hello|hey|hii|helo|good\s+(morning|afternoon|evening|night)|bye|goodbye|thank\s*you|thanks|are\s+you\s+(still\s+)?there|still\s+there|how\s+are\s+you|kaise\s+ho)\b",
             current_query.lower(),
         )
         and len(current_query.split()) <= 7
@@ -1230,8 +1230,9 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     if is_casual_greeting:
         greet_sys = (
             f"You are the friendly AI Assistant of {company_name}. "
-            "The user just sent a casual greeting or check-in. Reply warmly in 1-2 short sentences, let them know you're here to help with Opti Matrix Solutions, and do NOT mention unrelated people or facts. "
-            "Use ONLY English/Latin letters (A-Z) if they wrote in English/Hinglish."
+            "The user just sent a casual greeting, farewell, or check-in. Reply warmly in 1-2 short sentences, let them know you're here to help with Opti Matrix Solutions, and NEVER mention any person's name (such as Vishal Shah) unless the user introduced themselves"
+            + (f" as {user_name}" if user_name else "")
+            + ". Use ONLY English/Latin letters (A-Z) if they wrote in English/Hinglish."
         )
         return [{"role": "system", "content": greet_sys}, {"role": "user", "content": current_query}], []
 
