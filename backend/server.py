@@ -966,6 +966,45 @@ def try_fast_owner_connect_response(messages: list[dict[str, Any]]) -> str | Non
     return "\n".join(lines)
 
 
+def try_fast_unavailable_fact_response(messages: list[dict[str, Any]]) -> str | None:
+    """Prevent 1.7B model from inventing timings, hours, or salary not present in company_data."""
+    user_query = ""
+    for m in reversed(messages):
+        if m.get("role") == "user":
+            user_query = normalize_hinglish(str(m.get("content", ""))).lower().strip()
+            break
+
+    if not user_query:
+        return None
+
+    asks_timings = has_any_word(user_query, ("timing", "timings", "hours", "shift", "schedule", "holiday", "holidays", "weekend"))
+    asks_salary = has_any_word(user_query, ("salary", "package", "stipend", "ctc"))
+    if not (asks_timings or asks_salary):
+        return None
+
+    facts = FACTS.get()
+    company_name = facts.get("company_name", "Opti Matrix Solutions")
+    official_email = facts.get("official_email", "info@optimatrix.in")
+    head_phone = facts.get("head_office_phone", "+91 81283 61116")
+    hr_email = facts.get("hr_email", "hr@optiinfo.com")
+    hr_phone = facts.get("hr_phone", "+91 99792 61116")
+
+    if asks_salary:
+        return (
+            f"Compensation and salary details at **{company_name}** are not listed in my public records and depend on the role and experience. 😊\n\n"
+            f"For careers or salary inquiries, please reach out to our HR team directly:\n"
+            f"- 📧 **HR Email:** {hr_email}\n"
+            f"- 📞 **HR Phone:** {hr_phone}"
+        )
+
+    return (
+        f"Exact office timings and holiday schedules for **{company_name}** are not listed in my records. 😊\n\n"
+        f"For current office hours or to schedule a visit/call, please contact us directly:\n"
+        f"- 📧 **Email:** {official_email}\n"
+        f"- 📞 **Head Office (Ahmedabad):** {head_phone}"
+    )
+
+
 def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[list[dict[str, str]], list[str]]:
     user_msgs = [
         normalize_hinglish(str(m.get("content", "")))
@@ -1229,19 +1268,25 @@ class RagHandler(BaseHTTPRequestHandler):
             self._log_request(request_id, "project", [], start_time, None)
             return
 
+        social_text = try_fast_social_response(messages)
+        if social_text is not None:
+            self._send_fast_response(social_text, model_name, stream)
+            self._log_request(request_id, "social", [], start_time, None)
+            return
+
+        owner_text = try_fast_owner_connect_response(messages)
+        if owner_text is not None:
+            self._send_fast_response(owner_text, model_name, stream)
+            self._log_request(request_id, "owner_connect", [], start_time, None)
+            return
+
+        unavailable_text = try_fast_unavailable_fact_response(messages)
+        if unavailable_text is not None:
+            self._send_fast_response(unavailable_text, model_name, stream)
+            self._log_request(request_id, "unavailable_fact", [], start_time, None)
+            return
+
         if ENABLE_FAQ_FAST_PATH:
-            social_text = try_fast_social_response(messages)
-            if social_text is not None:
-                self._send_fast_response(social_text, model_name, stream)
-                self._log_request(request_id, "social", [], start_time, None)
-                return
-
-            owner_text = try_fast_owner_connect_response(messages)
-            if owner_text is not None:
-                self._send_fast_response(owner_text, model_name, stream)
-                self._log_request(request_id, "owner_connect", [], start_time, None)
-                return
-
             faq_text = try_fast_faq_response(messages)
             if faq_text is not None:
                 self._send_fast_response(faq_text, model_name, stream)
