@@ -1095,6 +1095,19 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         for m in messages
         if m.get("role") == "user"
     ]
+    # Extract user's name if they introduced themselves in this chat (e.g. "I'm Ritesh Gajjar")
+    user_name = ""
+    non_names = {"looking", "interested", "here", "asking", "from", "not", "sure", "new", "good", "fine", "ok", "who", "a", "an", "the"}
+    for m in messages:
+        if m.get("role") != "user":
+            continue
+        raw_u = str(m.get("content", ""))
+        nm = re.search(r"\b(?:i\s*'?m|i\s+am|my\s+name\s+is|mera\s+naam)\s+([a-zA-Z]{2,20}(?:\s+[a-zA-Z]{2,20})?)", raw_u, flags=re.IGNORECASE)
+        if nm:
+            cand = nm.group(1).strip()
+            words = [w for w in cand.split() if w.lower() not in non_names]
+            if words:
+                user_name = " ".join(w.capitalize() for w in words[:2])
     current_query = user_msgs[-1] if user_msgs else ""
     prev_query = user_msgs[-2] if len(user_msgs) >= 2 else ""
     has_topic = has_any_word(
@@ -1143,13 +1156,40 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         return [{"role": "system", "content": greet_sys}, {"role": "user", "content": current_query}], []
 
     if re.search(r"\b(who\s+am\s+i|i\s+am\s+who|who\s+is\s+me|main\s+kaun|me\s+kon)\b", current_query.lower()):
-        who_am_i_sys = (
-            "The user is asking about their OWN identity ('who am I?'). "
-            "Warmly tell them in 1-2 short sentences that you don't know their name or personal details yet unless they introduce themselves, and invite them to share their name or ask about Opti Matrix Solutions. "
-            "CRITICAL: Do NOT answer 'I am an AI Assistant' — you are talking about THEM, not yourself. "
+        if user_name:
+            who_am_i_sys = (
+                f"You are the AI Assistant of {company_name}. "
+                f"The user's name is {user_name} (they introduced themselves earlier). "
+                f"Tell them warmly in 1 short sentence: 'You are {user_name}!' and ask how you can help them with {company_name}. "
+                "Use ONLY English/Latin letters (A-Z)."
+            )
+        else:
+            who_am_i_sys = (
+                "The user is asking about their OWN identity ('who am I?'). "
+                "Warmly tell them in 1-2 short sentences that you don't know their name yet unless they share it, and invite them to introduce themselves or ask about Opti Matrix Solutions. "
+                "CRITICAL: Do NOT say 'I am an AI Assistant' or 'You're not my own name' — simply say you don't know their name yet. "
+                "Use ONLY English/Latin letters (A-Z)."
+            )
+        return [{"role": "system", "content": who_am_i_sys}, {"role": "user", "content": current_query}], []
+
+    if re.search(r"^\s*(?:hello|hi|hey)?[\s,]*who\s+are\s+you\b", current_query.lower()) and len(current_query.split()) <= 7:
+        who_are_you_sys = (
+            f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
+            + (f"The user talking to you is {user_name}; YOU are NOT {user_name}. " if user_name else "")
+            + "Introduce yourself clearly in 1-2 short sentences as the AI Assistant of Opti Matrix Solutions and ask how you can help. "
             "Use ONLY English/Latin letters (A-Z)."
         )
-        return [{"role": "system", "content": who_am_i_sys}, {"role": "user", "content": current_query}], []
+        return [{"role": "system", "content": who_are_you_sys}, {"role": "user", "content": current_query}], []
+
+    if re.match(r"^\s*(?:i\s*'?m|i\s+am|my\s+name\s+is|mera\s+naam)\s+[a-zA-Z]{2,20}(?:\s+[a-zA-Z]{2,20})?[\s.!]*$", str(messages[-1].get("content", "") if messages else ""), flags=re.IGNORECASE) and user_name:
+        intro_sys = (
+            f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
+            f"The user just introduced themselves as {user_name}. "
+            f"Greet {user_name} warmly in 1-2 short sentences ('Nice to meet you, {user_name}!'), state that you are the AI Assistant of {company_name}, and ask how you can help. "
+            f"CRITICAL: NEVER say 'I am {user_name}' — {user_name} is the USER, not you. "
+            "Use ONLY English/Latin letters (A-Z)."
+        )
+        return [{"role": "system", "content": intro_sys}, {"role": "user", "content": current_query}], []
 
     alpha_only = re.sub(r"[^a-zA-Z0-9\u0900-\u0DFF]", "", current_query)
     vowel_ratio = (sum(1 for c in alpha_only.lower() if c in "aeiou") / len(alpha_only)) if alpha_only else 0.0
@@ -1283,6 +1323,8 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             continue
         content = str(m.get("content", ""))[:200]
         if role == "assistant" and user_is_latin and re.search(r"[\u0980-\u09FF\u4E00-\u9FFF]", content):
+            continue
+        if role == "assistant" and user_name and user_name.lower() in content.lower() and re.search(r"\bi\s+am\b", content.lower()):
             continue
         if history_chars + len(content) > 550 and trimmed_history:
             continue
