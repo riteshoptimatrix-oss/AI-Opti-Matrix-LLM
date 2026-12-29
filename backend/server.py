@@ -1058,10 +1058,43 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
 
     hits = INDEX.search(search_query)
     hit_sources = list(dict.fromkeys(h["source"] for h in hits))
-    if hits:
+    extra_project_context = ""
+    if has_any_word(search_query, ("project", "projects", "portfolio", "wordpress", "html", "html5", "css", "php", "app", "apps", "application", "applications", "mobile")):
+        portfolio = facts.get("portfolio", {})
+        tech_filters = portfolio.get("tech_filters", {}) if isinstance(portfolio, dict) else {}
+        matched_tech = next((v for k, v in tech_filters.items() if re.search(rf"\b{re.escape(k)}\b", search_query.lower())), None)
+        asks_app = has_any_word(search_query, ("app", "apps", "application", "applications", "mobile", "android", "ios"))
+        proj_lines: list[str] = []
+        if asks_app and (INDEX.data_dir / "App Projects.json").exists():
+            try:
+                apps = json.loads((INDEX.data_dir / "App Projects.json").read_text(encoding="utf-8", errors="replace"))
+                if isinstance(apps, list):
+                    proj_lines.append(f"Mobile App Projects ({len(apps)} total, App Portfolio: {facts.get('portfolio', {}).get('app_url', '')}):")
+                    for p in apps[:18]:
+                        proj_lines.append(f"- {p.get('project_name', '')}")
+            except Exception:
+                pass
+        elif (INDEX.data_dir / "Website Projects.json").exists():
+            try:
+                webs = json.loads((INDEX.data_dir / "Website Projects.json").read_text(encoding="utf-8", errors="replace"))
+                if isinstance(webs, list):
+                    if matched_tech:
+                        webs = [w for w in webs if str(w.get("programming_language", "")).lower() == matched_tech.lower()]
+                    label = matched_tech or "Website"
+                    proj_lines.append(f"{label} Projects ({len(webs)} total, Web Portfolio: {facts.get('portfolio', {}).get('web_url', '')}):")
+                    for w in webs[:12]:
+                        name = str(w.get("project_name", "")).strip()
+                        site = str(w.get("project_site", "")).strip()
+                        proj_lines.append(f"- {name}: {site}" if site else f"- {name}")
+            except Exception:
+                pass
+        if proj_lines:
+            extra_project_context = "\n[Source: Project Data]\n" + "\n".join(proj_lines)
+
+    if hits or extra_project_context:
         context_blocks = "\n\n".join(
             f"[Source: {h['source']}]\n{h['text']}" for h in hits
-        )
+        ) + extra_project_context
         system_prompt = (
             f"You are the AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             "Respond in a warm, clear, well-structured Gemini-like style: start with a direct helpful answer, use clean bullet points with **bold** labels and clickable Markdown links using the real name as link text (e.g. [Opti Matrix](https://www.optimatrix.in/)), and keep it concise with 1-2 natural emojis. "
@@ -1262,31 +1295,31 @@ class RagHandler(BaseHTTPRequestHandler):
             self._log_request(request_id, "memory", [], start_time, None)
             return
 
-        project_text = try_fast_project_response(messages)
-        if project_text is not None:
-            self._send_fast_response(project_text, model_name, stream)
-            self._log_request(request_id, "project", [], start_time, None)
-            return
-
-        social_text = try_fast_social_response(messages)
-        if social_text is not None:
-            self._send_fast_response(social_text, model_name, stream)
-            self._log_request(request_id, "social", [], start_time, None)
-            return
-
-        owner_text = try_fast_owner_connect_response(messages)
-        if owner_text is not None:
-            self._send_fast_response(owner_text, model_name, stream)
-            self._log_request(request_id, "owner_connect", [], start_time, None)
-            return
-
-        unavailable_text = try_fast_unavailable_fact_response(messages)
-        if unavailable_text is not None:
-            self._send_fast_response(unavailable_text, model_name, stream)
-            self._log_request(request_id, "unavailable_fact", [], start_time, None)
-            return
-
         if ENABLE_FAQ_FAST_PATH:
+            project_text = try_fast_project_response(messages)
+            if project_text is not None:
+                self._send_fast_response(project_text, model_name, stream)
+                self._log_request(request_id, "project", [], start_time, None)
+                return
+
+            social_text = try_fast_social_response(messages)
+            if social_text is not None:
+                self._send_fast_response(social_text, model_name, stream)
+                self._log_request(request_id, "social", [], start_time, None)
+                return
+
+            owner_text = try_fast_owner_connect_response(messages)
+            if owner_text is not None:
+                self._send_fast_response(owner_text, model_name, stream)
+                self._log_request(request_id, "owner_connect", [], start_time, None)
+                return
+
+            unavailable_text = try_fast_unavailable_fact_response(messages)
+            if unavailable_text is not None:
+                self._send_fast_response(unavailable_text, model_name, stream)
+                self._log_request(request_id, "unavailable_fact", [], start_time, None)
+                return
+
             faq_text = try_fast_faq_response(messages)
             if faq_text is not None:
                 self._send_fast_response(faq_text, model_name, stream)
