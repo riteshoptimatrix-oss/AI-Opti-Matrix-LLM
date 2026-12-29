@@ -890,6 +890,55 @@ def try_fast_social_response(messages: list[dict[str, Any]]) -> str | None:
     return "\n".join(lines)
 
 
+def try_fast_owner_connect_response(messages: list[dict[str, Any]]) -> str | None:
+    """Return direct contact/LinkedIn info when user asks how to connect with the owner/CEO."""
+    user_msgs = [
+        normalize_hinglish(str(m.get("content", ""))).lower().strip()
+        for m in messages
+        if m.get("role") == "user"
+    ]
+    if not user_msgs:
+        return None
+
+    current_query = user_msgs[-1]
+    prev_query = user_msgs[-2] if len(user_msgs) >= 2 else ""
+
+    asks_owner = has_any_word(current_query, ("owner", "ceo", "founder", "vishal", "boss"))
+    asks_connect = has_any_word(current_query, ("connect", "contact", "reach", "talk", "meet", "how"))
+    is_how_followup = (
+        len(current_query.split()) <= 3
+        and has_any_word(current_query, ("how", "connect", "contact"))
+        and has_any_word(prev_query, ("owner", "ceo", "founder", "vishal", "boss"))
+    )
+
+    if not ((asks_owner and asks_connect) or is_how_followup):
+        return None
+
+    facts = FACTS.get()
+    if not facts:
+        return None
+
+    ceo = facts.get("ceo", {})
+    company_name = facts.get("company_name", "Opti Matrix Solutions")
+    official_email = facts.get("official_email", "")
+    head_phone = facts.get("head_office_phone", "")
+    sales_phone = facts.get("sales_phone", "")
+    linkedin_url = ceo.get("linkedin_url", "")
+
+    lines = [
+        f"You can connect with **{ceo.get('name', 'Vishal Shah')}** ({ceo.get('title', 'Founder & CEO')} of **{company_name}**) through the following official channels 🤝✨\n",
+    ]
+    if linkedin_url:
+        lines.append(f"- 🔗 **LinkedIn:** [{linkedin_url}]({linkedin_url})")
+    if official_email:
+        lines.append(f"- 📧 **Email:** {official_email}")
+    if head_phone:
+        lines.append(f"- 📞 **Head Office:** {head_phone}")
+    if sales_phone:
+        lines.append(f"- 💼 **Sales Inquiries:** {sales_phone}")
+    return "\n".join(lines)
+
+
 def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[list[dict[str, str]], list[str]]:
     user_msgs = [
         normalize_hinglish(str(m.get("content", "")))
@@ -932,7 +981,9 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             f"Only share {hr_email} or {hr_phone} when asked about HR, jobs, joining, or careers; for general/business/CEO inquiries use {official_email} or {head_phone}, and only include contact info when relevant. "
             "For travel/ticket bookings, clarify Opti Matrix is an IT company. "
             "For social media questions, share Opti Matrix's official company social media links from Company Data — never refuse as 'personal profiles'. "
-            "Understand Hinglish queries (Hindi words written in English script) and reply clearly in English using ONLY facts, emails, phones, URLs, and addresses in Company Data below, with 1-2 natural emojis. "
+            "ALWAYS write responses using ONLY standard English/Latin letters (A-Z) — NEVER output Bengali, Devanagari/Hindi script, Arabic, Chinese, or any non-Latin script (even if the user asks for Hinglish, reply in English or Hinglish using Latin letters only). "
+            "Never give vague filler like 'Let me know how we can proceed' without first giving the actual email, phone, or link from Company Data. "
+            "Understand Hinglish queries and reply clearly using ONLY facts, emails, phones, URLs, and addresses in Company Data below, with 1-2 natural emojis. "
             "Never invent details or use '[Insert ...]' placeholders.\n\n"
             f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
         )
@@ -941,6 +992,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             f"You are the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             f"Whenever the user asks who you are, introduce yourself as the AI Assistant of {company_name}. "
             f"If the user wants to build a website, mobile app, or software for their business, warmly welcome their inquiry and invite them to contact Sales at {sales_phone} or {official_email}. "
+            "ALWAYS respond using ONLY standard English/Latin letters (A-Z), never Bengali or other non-Latin scripts. "
             "Otherwise, if no matching company data was found, clearly tell the user you do not have that specific information "
             f"and direct them to contact {company_name} at {official_email}, without inventing any details."
         )
@@ -1127,6 +1179,12 @@ class RagHandler(BaseHTTPRequestHandler):
         if social_text is not None:
             self._send_fast_response(social_text, model_name, stream)
             self._log_request(request_id, "social", [], start_time, None)
+            return
+
+        owner_text = try_fast_owner_connect_response(messages)
+        if owner_text is not None:
+            self._send_fast_response(owner_text, model_name, stream)
+            self._log_request(request_id, "owner_connect", [], start_time, None)
             return
 
         if ENABLE_FAQ_FAST_PATH:
