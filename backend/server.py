@@ -983,6 +983,16 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     sales_phone = facts.get("sales_phone", "")
     hr_phone = facts.get("hr_phone", "")
     head_phone = facts.get("head_office_phone", "")
+    ceo = facts.get("ceo", {})
+    social_links = facts.get("social_links", [])
+    social_summary = ", ".join(f"{s['label']}: {s['url']}" for s in social_links if s.get("url"))
+    quick_facts = (
+        f"Company: {company_name} | Website: https://www.optimatrix.in/ | Portfolio: https://www.optimatrix.in/portfolio | "
+        f"CEO/Founder: {ceo.get('name', 'Vishal Shah')} (IT since {ceo.get('experience_since', '2007')}, {ceo.get('projects_delivered', '500+')} projects, LinkedIn: {ceo.get('linkedin_url', '')}) | "
+        f"Email: {official_email} | Sales: {sales_phone} | Head Office (Ahmedabad): {head_phone} | "
+        f"HR: {hr_email} / {hr_phone} | "
+        f"Social: {social_summary}"
+    )
 
     hits = INDEX.search(search_query)
     hit_sources = list(dict.fromkeys(h["source"] for h in hits))
@@ -991,31 +1001,21 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             f"[Source: {h['source']}]\n{h['text']}" for h in hits
         )
         system_prompt = (
-            f"You are the friendly, helpful AI Assistant of {company_name} (IT, Web & Mobile App Development). "
-            f"'You'/'your company' = {company_name}. "
-            "Respond naturally, warmly, and directly to what the user actually asked or said, adapting to their tone and context. "
-            "Portfolio websites/apps are CLIENT PROJECTS, not services or hiring portals operated by Opti Matrix. "
-            f"When a user wants to build a website, mobile app, or custom software for their business, warmly welcome their inquiry, ask brief clarifying questions (or explain our services), and share Sales {sales_phone} or {official_email} for a quotation. "
-            f"For call/meeting bookings, refer to Sales {sales_phone} or {official_email}. "
-            f"Only share {hr_email} or {hr_phone} when asked about HR, jobs, joining, or careers; for general/business/CEO inquiries use {official_email} or {head_phone}, and only include contact info when relevant. "
-            "For travel/ticket bookings, clarify Opti Matrix is an IT company. "
-            "For social media questions, share Opti Matrix's official company social media links from Company Data — never refuse as 'personal profiles'. "
-            "Reply in the SAME language and script as the user's latest message: if the user writes in English or Hinglish (Latin letters A-Z), ALWAYS reply using ONLY English/Latin letters (A-Z) — NEVER output Bengali or non-Latin scripts. "
-            "('Hinglish' means Hindi+English written in English A-Z letters, e.g. 'Haan bilkul, aap kya jaanna chahte hain?' — NEVER Bengali.) "
-            "If the user writes in another language (such as Hindi Devanagari, Gujarati, Spanish, French, etc.), reply naturally in that same language. "
-            "Never give vague filler like 'Let me know how we can proceed' without first giving the actual email, phone, or link from Company Data. "
-            "Understand Hinglish queries and reply clearly using ONLY facts, emails, phones, URLs, and addresses in Company Data below, with 1-2 natural emojis. "
-            "Never invent details or use '[Insert ...]' placeholders.\n\n"
+            f"You are the AI Assistant of {company_name} (IT, Web & Mobile App Development). "
+            "Respond in a warm, clear, well-structured Gemini-like style: start with a direct helpful answer, use clean bullet points with **bold** labels and clickable Markdown links `[label](url)` when sharing URLs/contacts, and keep it concise with 1-2 natural emojis. "
+            "Reply in the SAME language and script as the user's latest message: if English or Hinglish (A-Z letters), reply using ONLY English/Latin letters (A-Z) — NEVER output Bengali or non-Latin scripts. If the user writes in another language (Hindi Devanagari, Gujarati, Spanish, etc.), reply in that language. "
+            "Use ONLY verified facts, emails, phones, URLs, and addresses from Quick Facts and Company Data below — never invent details or refuse company social/contact questions. "
+            "Only share HR contact when asked about jobs/hiring/careers; for project/business inquiries share Sales contact.\n\n"
+            f"Quick Facts: {quick_facts}\n\n"
             f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
         )
     else:
         system_prompt = (
-            f"You are the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
-            "Answer the user's latest message directly and naturally — do NOT repeat a generic introduction unless they asked who you are. "
-            f"If the user wants to build a website, mobile app, or software for their business, warmly welcome their inquiry and invite them to contact Sales at {sales_phone} or {official_email}. "
+            f"You are the AI Assistant of {company_name} (IT, Web & Mobile App Development). "
+            "Respond in a warm, clear, helpful Gemini-like style directly to the user's latest message — do NOT repeat a generic introduction unless asked who you are. "
             "Reply in the SAME language and script as the user's latest message (if English or Hinglish in A-Z letters, use ONLY English/Latin letters A-Z, never Bengali). "
-            "Otherwise, if no matching company data was found, clearly tell the user you do not have that specific information "
-            f"and direct them to contact {company_name} at {official_email}, without inventing any details."
+            f"Use Quick Facts below when relevant, and if specific info is unavailable, invite them to contact {official_email} or {sales_phone}.\n\n"
+            f"Quick Facts: {quick_facts}"
         )
 
     # If the user's latest message is in Latin script (English/Hinglish), drop any
@@ -1195,25 +1195,25 @@ class RagHandler(BaseHTTPRequestHandler):
             self._log_request(request_id, "memory", [], start_time, None)
             return
 
-        project_text = try_fast_project_response(messages)
-        if project_text is not None:
-            self._send_fast_response(project_text, model_name, stream)
-            self._log_request(request_id, "project", [], start_time, None)
-            return
-
-        social_text = try_fast_social_response(messages)
-        if social_text is not None:
-            self._send_fast_response(social_text, model_name, stream)
-            self._log_request(request_id, "social", [], start_time, None)
-            return
-
-        owner_text = try_fast_owner_connect_response(messages)
-        if owner_text is not None:
-            self._send_fast_response(owner_text, model_name, stream)
-            self._log_request(request_id, "owner_connect", [], start_time, None)
-            return
-
         if ENABLE_FAQ_FAST_PATH:
+            project_text = try_fast_project_response(messages)
+            if project_text is not None:
+                self._send_fast_response(project_text, model_name, stream)
+                self._log_request(request_id, "project", [], start_time, None)
+                return
+
+            social_text = try_fast_social_response(messages)
+            if social_text is not None:
+                self._send_fast_response(social_text, model_name, stream)
+                self._log_request(request_id, "social", [], start_time, None)
+                return
+
+            owner_text = try_fast_owner_connect_response(messages)
+            if owner_text is not None:
+                self._send_fast_response(owner_text, model_name, stream)
+                self._log_request(request_id, "owner_connect", [], start_time, None)
+                return
+
             faq_text = try_fast_faq_response(messages)
             if faq_text is not None:
                 self._send_fast_response(faq_text, model_name, stream)
