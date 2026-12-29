@@ -1202,7 +1202,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         )
         return [{"role": "system", "content": anti_manip_sys}, {"role": "user", "content": current_query}], []
 
-    if re.search(r"^\s*(?:hello|hi|hey)?[\s,]*who\s+are\s+you\b", current_query.lower()) and len(current_query.split()) <= 7:
+    if re.search(r"^\s*(?:hello|hi|hey)?[\s,]*who\s+(?:are|is)\s+you\b", current_query.lower()) and len(current_query.split()) <= 7:
         who_are_you_sys = (
             f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             + (f"The user talking to you is {user_name}; YOU are NOT {user_name}. " if user_name else "")
