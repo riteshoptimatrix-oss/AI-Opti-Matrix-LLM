@@ -659,13 +659,16 @@ def try_fast_project_response(messages: list[dict[str, Any]]) -> str | None:
     matched_tech = next((v for k, v in tech_filters.items() if re.search(rf"\b{re.escape(k)}\b", user_query)), None)
     matched_cat = next((v for k, v in cat_filters.items() if re.search(rf"\b{re.escape(k)}\b", user_query)), None)
 
-    # Do not hijack location/contact/process/hiring questions as project lists
-    if has_any_word(user_query, ("where", "location", "address", "office", "contact", "develop", "build", "price", "cost", "payment", "how")):
+    # Do not hijack location/contact/process/hiring/official-website questions as project lists
+    if has_any_word(user_query, ("where", "location", "address", "office", "contact", "develop", "build", "price", "cost", "payment", "how", "official")):
         return None
 
     asks_projects = has_any_word(
         user_query,
-        ("project", "projects", "portfolio", "eportfolio", "website", "websites", "app", "apps"),
+        ("project", "projects", "portfolio", "eportfolio", "websites", "app", "apps"),
+    ) or (
+        has_any_word(user_query, ("website",))
+        and has_any_word(user_query, ("built", "developed", "portfolio", "project", "projects", "all", "list", "clients"))
     )
     asks_app_only = has_any_word(user_query, ("mobile app", "mobile application", "app project", "apps")) and not has_any_word(user_query, ("web", "website", "websites"))
     asks_list = has_any_word(
@@ -810,15 +813,73 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
         sections.append(f"💳 **{company_name} — Payment Terms** ✅\n\n{bullets}")
 
     # 4. Social Media Links
-    social_links = facts.get("social_links", [])
-    if social_links and has_any_word(user_query, ("social", "instagram", "facebook", "linkedin", "twitter", "youtube", "pinterest")):
-        lines = [f"🌐 Follow **{company_name}** on social media ✨\n"]
-        for s in social_links:
-            handle = f" (`{s['handle']}`)" if s.get("handle") else ""
-            lines.append(f"- {s['icon']} **{s['label']}:** [{s['url']}]({s['url']}){handle}")
-        sections.append("\n".join(lines))
+    social_text = try_fast_social_response(messages)
+    if social_text:
+        sections.append(social_text)
 
     return "\n\n".join(sections) if sections else None
+
+
+def try_fast_social_response(messages: list[dict[str, Any]]) -> str | None:
+    """Return accurate company social media links from facts.json for social queries."""
+    user_query = ""
+    for m in reversed(messages):
+        if m.get("role") == "user":
+            user_query = normalize_hinglish(str(m.get("content", ""))).lower().strip()
+            break
+
+    if not user_query:
+        return None
+
+    platform_keywords = {
+        "instagram": ("instagram", "insta"),
+        "facebook": ("facebook", "fb"),
+        "twitter / x": ("twitter", "x"),
+        "linkedin": ("linkedin",),
+        "youtube": ("youtube", "yt"),
+        "pinterest": ("pinterest",),
+    }
+    asks_social = has_any_word(
+        user_query,
+        ("social", "instagram", "insta", "facebook", "fb", "linkedin", "twitter", "youtube", "yt", "pinterest"),
+    )
+    if not asks_social:
+        return None
+
+    facts = FACTS.get()
+    if not facts:
+        return None
+
+    company_name = facts.get("company_name", "Opti Matrix Solutions")
+    social_links = facts.get("social_links", [])
+    if not social_links:
+        return None
+
+    # Check if user asked for Vishal Shah's personal LinkedIn specifically
+    asks_vishal = has_any_word(user_query, ("vishal", "shah", "ceo", "founder"))
+    ceo = facts.get("ceo", {})
+
+    matched_platforms = [
+        s for s in social_links
+        if has_any_word(user_query, platform_keywords.get(s.get("label", "").lower(), ()))
+    ]
+
+    if matched_platforms and not has_any_word(user_query, ("social", "all", "profiles", "links")):
+        lines = [f"Here is **{company_name}**'s official link ✨\n"]
+        for s in matched_platforms:
+            handle = f" (`{s['handle']}`)" if s.get("handle") else ""
+            lines.append(f"- {s['icon']} **{s['label']}:** [{s['url']}]({s['url']}){handle}")
+        if asks_vishal and ceo.get("linkedin_url") and any(s.get("label", "").lower() == "linkedin" for s in matched_platforms):
+            lines.append(f"- 👨‍💼 **{ceo.get('name')} ({ceo.get('title')}):** [{ceo.get('linkedin_url')}]({ceo.get('linkedin_url')})")
+        return "\n".join(lines)
+
+    lines = [f"🌐 Follow **{company_name}** on social media ✨\n"]
+    for s in social_links:
+        handle = f" (`{s['handle']}`)" if s.get("handle") else ""
+        lines.append(f"- {s['icon']} **{s['label']}:** [{s['url']}]({s['url']}){handle}")
+    if asks_vishal and ceo.get("linkedin_url"):
+        lines.append(f"- 👨‍💼 **{ceo.get('name')} ({ceo.get('title')}) LinkedIn:** [{ceo.get('linkedin_url')}]({ceo.get('linkedin_url')})")
+    return "\n".join(lines)
 
 
 def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[list[dict[str, str]], list[str]]:
@@ -831,7 +892,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     prev_query = user_msgs[-2] if len(user_msgs) >= 2 else ""
     has_topic = has_any_word(
         current_query,
-        ("branch", "branches", "office", "offices", "location", "locations", "address", "addresses", "owner", "ceo", "founder", "payment", "project", "projects", "website", "websites", "history", "contact", "email", "hr", "social"),
+        ("branch", "branches", "office", "offices", "location", "locations", "address", "addresses", "owner", "ceo", "founder", "payment", "project", "projects", "website", "websites", "history", "contact", "email", "hr", "social", "instagram", "insta", "facebook", "fb", "linkedin", "twitter", "youtube", "pinterest", "profile", "profiles"),
     )
     is_followup = (not has_topic) and bool(
         re.search(r"\b(he|his|him|she|her|they|their|it|its|that|this|those|them|uska|uski|unke|iska|iski)\b", current_query.lower())
@@ -862,6 +923,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             f"For call/meeting bookings, refer to Sales {sales_phone} or {official_email}. "
             f"Only share {hr_email} or {hr_phone} when asked about HR, jobs, joining, or careers; for general/business/CEO inquiries use {official_email} or {head_phone}, and only include contact info when relevant. "
             "For travel/ticket bookings, clarify Opti Matrix is an IT company. "
+            "For social media questions, share Opti Matrix's official company social media links from Company Data — never refuse as 'personal profiles'. "
             "Answer concisely in English using ONLY facts, emails, phones, URLs, and addresses in Company Data below, with 1-2 natural emojis. "
             "Never invent details or use '[Insert ...]' placeholders.\n\n"
             f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
@@ -1047,6 +1109,12 @@ class RagHandler(BaseHTTPRequestHandler):
         if project_text is not None:
             self._send_fast_response(project_text, model_name, stream)
             self._log_request(request_id, "project", [], start_time, None)
+            return
+
+        social_text = try_fast_social_response(messages)
+        if social_text is not None:
+            self._send_fast_response(social_text, model_name, stream)
+            self._log_request(request_id, "social", [], start_time, None)
             return
 
         if ENABLE_FAQ_FAST_PATH:
