@@ -212,6 +212,14 @@ def flatten_json(obj: Any, prefix: str = "") -> list[str]:
     return lines
 
 
+def char_ngrams(text: str, n: int = 3) -> Counter[str]:
+    """Extract normalized character n-grams for typo-tolerant semantic cosine similarity."""
+    cleaned = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", text.lower())).strip()
+    if len(cleaned) < n:
+        return Counter({cleaned: 1}) if cleaned else Counter()
+    return Counter(cleaned[i : i + n] for i in range(len(cleaned) - n + 1))
+
+
 class CompanyIndex:
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
@@ -224,6 +232,11 @@ class CompanyIndex:
         self.avg_dl: float = 1.0
         self.file_count: int = 0
         self.aliases: dict[str, list[str]] = {}
+        self.ngram_vecs: list[dict[str, float]] = []
+        self.ngram_norms: list[float] = []
+        self.ngram_idf: dict[str, float] = {}
+        self.dense_model: Any = None
+        self.dense_vecs: list[list[float]] = []
         self._vocab_list: list[str] = []
         self._fuzzy_cache: dict[str, list[str]] = {}
 
@@ -315,6 +328,42 @@ class CompanyIndex:
         self._fuzzy_cache = {}
         self._signature = sig
 
+        # Build lightweight semantic char-trigram TF-IDF vectors (zero-dependency)
+        n_docs = len(new_chunks) or 1
+        raw_ngrams: list[Counter[str]] = []
+        ng_df: Counter[str] = Counter()
+        for ch in new_chunks:
+            ng = char_ngrams(f"{ch['source']} {ch['text']}")
+            raw_ngrams.append(ng)
+            for g in ng:
+                ng_df[g] += 1
+
+        ng_idf = {g: math.log(1.0 + n_docs / (1.0 + df)) for g, df in ng_df.items()}
+        ng_vecs: list[dict[str, float]] = []
+        ng_norms: list[float] = []
+        for ng in raw_ngrams:
+            vec = {g: (1.0 + math.log(c)) * ng_idf[g] for g, c in ng.items() if g in ng_idf}
+            norm = math.sqrt(sum(v * v for v in vec.values())) or 1.0
+            ng_vecs.append(vec)
+            ng_norms.append(norm)
+        self.ngram_idf = ng_idf
+        self.ngram_vecs = ng_vecs
+        self.ngram_norms = ng_norms
+
+        # Optional dense embeddings when sentence-transformers + ENABLE_DENSE_EMBEDDINGS=true
+        self.dense_vecs = []
+        if os.environ.get("ENABLE_DENSE_EMBEDDINGS", "false").lower() in ("1", "true", "yes") and new_chunks:
+            try:
+                if self.dense_model is None:
+                    from sentence_transformers import SentenceTransformer  # type: ignore
+                    model_id = os.environ.get("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+                    self.dense_model = SentenceTransformer(model_id)
+                texts = [f"{c['source']}: {c['text']}" for c in new_chunks]
+                embs = self.dense_model.encode(texts, normalize_embeddings=True)
+                self.dense_vecs = [e.tolist() for e in embs]
+            except Exception:
+                logger.info("Dense embedding model unavailable; using BM25 + char-trigram hybrid")
+
     def search(self, query: str, top_k: int = TOP_K) -> list[dict[str, str]]:
         self.ensure_fresh()
         with self._lock:
@@ -340,29 +389,61 @@ class CompanyIndex:
             k1 = 1.5
             b = 0.75
 
-            scored: list[tuple[float, int]] = []
+            # Compute semantic query vector (char-trigram TF-IDF + optional dense embedding)
+            q_ng = char_ngrams(query)
+            q_ng_vec = {g: (1.0 + math.log(c)) * self.ngram_idf[g] for g, c in q_ng.items() if g in self.ngram_idf}
+            q_ng_norm = math.sqrt(sum(v * v for v in q_ng_vec.values())) or 1.0
+            q_dense: list[float] | None = None
+            if self.dense_vecs and self.dense_model is not None:
+                try:
+                    q_dense = self.dense_model.encode([query], normalize_embeddings=True)[0].tolist()
+                except Exception:
+                    q_dense = None
+
+            bm25_scores: list[float] = []
+            sem_scores: list[float] = []
             for idx, tf in enumerate(self.term_freqs):
                 dl = self.doc_lens[idx] or 1
-                score = 0.0
+                bm25 = 0.0
                 source_lower = self.chunks[idx]["source"].lower()
                 for term in q_tokens:
                     if term in source_lower:
-                        score += 2.0
+                        bm25 += 2.0
                     f = tf.get(term, 0)
                     if f == 0:
                         continue
                     df = self.doc_freqs.get(term, 0)
                     idf = math.log(1.0 + (n_docs - df + 0.5) / (df + 0.5))
                     denom = f + k1 * (1.0 - b + b * (dl / self.avg_dl))
-                    score += idf * (f * (k1 + 1.0)) / denom
+                    bm25 += idf * (f * (k1 + 1.0)) / denom
 
                 if q_lower and q_lower in self.chunks[idx]["text"].lower():
-                    score += 3.0
+                    bm25 += 3.0
 
-                # Hybrid retrieval hook: blend normalized dense embedding cosine score
-                # (e.g., score = alpha * bm25_norm + (1 - alpha) * cosine_sim) here.
-                if score >= MIN_SCORE:
-                    scored.append((score, idx))
+                # Semantic cosine similarity (dense if enabled, else char-trigram TF-IDF)
+                if q_dense is not None and idx < len(self.dense_vecs):
+                    cos_sim = sum(a * b for a, b in zip(q_dense, self.dense_vecs[idx]))
+                elif idx < len(self.ngram_vecs) and q_ng_vec:
+                    d_vec = self.ngram_vecs[idx]
+                    dot = sum(val * d_vec.get(g, 0.0) for g, val in q_ng_vec.items())
+                    cos_sim = dot / (q_ng_norm * self.ngram_norms[idx])
+                else:
+                    cos_sim = 0.0
+
+                bm25_scores.append(bm25)
+                sem_scores.append(max(0.0, cos_sim))
+
+            max_bm25 = max(bm25_scores) if bm25_scores else 0.0
+            scored: list[tuple[float, int]] = []
+            for idx, (bm25, cos_sim) in enumerate(zip(bm25_scores, sem_scores)):
+                bm25_norm = (bm25 / max_bm25) if max_bm25 > 0 else 0.0
+                # Hybrid score: blend normalized BM25 (0.65) + semantic cosine (0.35),
+                # scaled to remain compatible with MIN_SCORE threshold.
+                if bm25 == 0.0 and cos_sim < 0.22:
+                    continue
+                hybrid = (0.65 * bm25_norm + 0.35 * cos_sim) * max(max_bm25, 3.0)
+                if hybrid >= MIN_SCORE:
+                    scored.append((hybrid, idx))
 
             scored.sort(key=lambda x: x[0], reverse=True)
             if not scored:

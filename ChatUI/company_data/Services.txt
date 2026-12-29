@@ -1,0 +1,31 @@
+Opti Matrix Solutions — Complete Service Catalog & Pricing Guide
+
+Core Services Offered by Opti Matrix Solutions:
+1. Website Development
+   We build fast, responsive, SEO-friendly business websites using HTML5, CSS3, JavaScript, React.js, Next.js, Bootstrap, Tailwind CSS, PHP, and Laravel.
+
+2. WordPress & CMS Development
+   Custom WordPress themes, plugin customization, corporate websites, and easy-to-manage CMS solutions.
+
+3. E-Commerce Development
+   End-to-end online stores using WooCommerce, Shopify, PHP, and custom e-commerce architectures with cart, checkout, inventory, and payment gateway integrations.
+
+4. Mobile Application Development
+   Native and cross-platform mobile apps for Android and iOS using Flutter and React Native, covering business apps, booking apps, courier/logistics, e-commerce, and community portals.
+
+5. Custom Software & Web Application Development
+   Scalable web applications, REST APIs, third-party integrations, and custom business software (ERP, CRM, portals) built with PHP, Laravel, Node.js, Python, Django, MySQL, PostgreSQL, MongoDB, and SQL Server, deployed on AWS, Microsoft Azure, or Docker.
+
+6. UI/UX Design & Platform Migration
+   Modern UI/UX design, responsive redesigns, and smooth migration of existing websites or applications to newer technologies, servers, or cloud architectures.
+
+7. Dedicated Developer Hiring & Post-Launch Maintenance
+   Hire dedicated developers for ongoing work, plus post-launch maintenance, bug fixes, security updates, and performance optimization.
+
+Pricing, Quotation & Payment Structure:
+- Custom Quotation: Project pricing depends on scope, features/modules, UI/UX requirements, third-party integrations, and expected timeline.
+- Milestone-Based Payment: You do not have to pay 100% upfront. We follow a transparent milestone-based payment structure (initial deposit to start, followed by scheduled payments at design approval, beta release, and final launch).
+- Third-Party Costs: Domain, hosting, and external API costs are discussed upfront and typically managed directly by the client.
+- Typical Timeline: Standard websites are delivered faster, while custom web/mobile applications depend on feature complexity — an exact timeline and cost estimate are shared in your proposal.
+
+For a free quotation or project discussion, contact Sales at +91 75750 58824 or email info@optimatrix.in.
