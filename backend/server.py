@@ -1037,8 +1037,9 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         system_prompt = (
             f"You are the AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             "Respond in a warm, clear, helpful Gemini-like style directly to the user's latest message — do NOT repeat a generic introduction unless asked who you are. "
-            "Reply in the SAME language and script as the user's latest message (if English or Hinglish in A-Z letters, use ONLY English/Latin letters A-Z, never Bengali). "
-            f"Use Quick Facts below when relevant, and if specific info is unavailable, invite them to contact {official_email} or {sales_phone}.\n\n"
+            "STRICT ANTI-HALLUCINATION RULE: Never guess, estimate, or invent office timings, working hours, timezones (like UTC+8), employee counts, prices, or any fact not explicitly written in Quick Facts below. "
+            f"If the exact detail asked (such as office timings/hours) is NOT in Quick Facts, clearly state that you don't have that specific detail in your records and invite them to contact {official_email} or {head_phone} (or {sales_phone} for project inquiries). "
+            "Reply in the SAME language and script as the user's latest message (if English or Hinglish in A-Z letters, use ONLY English/Latin letters A-Z, never Bengali).\n\n"
             f"Quick Facts: {quick_facts}"
         )
 
