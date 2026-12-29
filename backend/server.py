@@ -611,6 +611,7 @@ HINGLISH_REPLACEMENTS = [
     (r"\b(log|bande|staff)\b", "employees team"),
     (r"\b(anaa|aana|ana|aanaa)\b", "join career visit office"),
     (r"\b(mujhe|muze|mjhe)\b", "i want"),
+    (r"\b(bss|bas)\b", "only"),
     (r"\b(kaam)\b", "work services"),
     (r"\b(chahiye|chahte)\b", "want need"),
     (r"\b(kya)\b", "what"),
@@ -1026,19 +1027,22 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             f"Quick Facts: {quick_facts}"
         )
 
-    # If the user's latest message is in Latin script (English/Hinglish), drop any
-    # corrupted non-Latin (e.g. Bengali/CJK) assistant turns from history so the
-    # small 1.7B model does not get stuck repeating the wrong script.
+    # Keep history compact so 1024-token Droplet context never overflows (HTTP 400),
+    # and drop corrupted non-Latin (e.g. Bengali/CJK) assistant turns for Latin queries.
     user_is_latin = not bool(re.search(r"[\u0900-\u0DFF\u4E00-\u9FFF\u0600-\u06FF]", current_query))
     trimmed_history = []
-    for m in messages[-MAX_HISTORY_MESSAGES:]:
+    history_chars = 0
+    for m in messages[-4:]:
         role = str(m.get("role", "user"))
         if role not in {"user", "assistant"}:
             continue
-        content = str(m.get("content", ""))[:450]
+        content = str(m.get("content", ""))[:200]
         if role == "assistant" and user_is_latin and re.search(r"[\u0980-\u09FF\u4E00-\u9FFF]", content):
             continue
+        if history_chars + len(content) > 550 and trimmed_history:
+            continue
         trimmed_history.append({"role": role, "content": content})
+        history_chars += len(content)
     if trimmed_history and trimmed_history[-1]["role"] == "user":
         raw_last = trimmed_history[-1]["content"].strip()
         if current_query and current_query.lower() != raw_last.lower():
@@ -1254,10 +1258,9 @@ class RagHandler(BaseHTTPRequestHandler):
             "model": model_name,
             "messages": rag_messages,
             "stream": stream,
-            "temperature": _clamp_float(payload.get("temperature"), 0.2, 0.0, 1.0),
-            "repeat_penalty": 1.15,
+            "temperature": _clamp_float(payload.get("temperature"), 0.25, 0.0, 1.0),
             "top_p": _clamp_float(payload.get("top_p"), 0.9, 1e-6, 1.0),
-            "repeat_penalty": _clamp_float(payload.get("repeat_penalty"), 1.1, 0.5, 2.0),
+            "repeat_penalty": _clamp_float(payload.get("repeat_penalty"), 1.15, 0.5, 2.0),
             "max_tokens": _clamp_int(payload.get("max_tokens"), 380, 1, MAX_TOKENS_CAP),
             "chat_template_kwargs": {"enable_thinking": enable_thinking},
         }
@@ -1277,14 +1280,13 @@ class RagHandler(BaseHTTPRequestHandler):
             self._log_request(request_id, "cache", hit_sources, start_time, None)
             return
 
-        req = urllib.request.Request(
-            LLAMA_CHAT_URL,
-            data=json.dumps(upstream_payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-
-        try:
+        def _forward_upstream(up_payload: dict[str, Any]) -> None:
+            req = urllib.request.Request(
+                LLAMA_CHAT_URL,
+                data=json.dumps(up_payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
             with urllib.request.urlopen(req, timeout=300) as resp:
                 self.send_response(resp.status)
                 self._send_cors_headers()
@@ -1341,7 +1343,29 @@ class RagHandler(BaseHTTPRequestHandler):
                     except (BrokenPipeError, ConnectionResetError):
                         logger.info("Client disconnected before receiving response")
                 self._log_request(request_id, route_label, hit_sources, start_time, resp.status)
+
+        try:
+            _forward_upstream(upstream_payload)
         except urllib.error.HTTPError as exc:
+            if exc.code == 400 and len(rag_messages) >= 2:
+                logger.warning("Upstream HTTP 400 (likely context overflow); retrying with compact prompt")
+                compact_sys = {"role": "system", "content": rag_messages[0]["content"][:1200]}
+                compact_user = {"role": "user", "content": rag_messages[-1]["content"][:300]}
+                compact_payload = {
+                    **upstream_payload,
+                    "messages": [compact_sys, compact_user],
+                    "max_tokens": min(upstream_payload["max_tokens"], 160),
+                }
+                try:
+                    _forward_upstream(compact_payload)
+                    return
+                except urllib.error.HTTPError as exc2:
+                    exc = exc2
+                except Exception:
+                    logger.exception("Unexpected error on compact retry")
+                    self._send_json(502, {"error": "Upstream model server unavailable"})
+                    self._log_request(request_id, route_label, hit_sources, start_time, 502)
+                    return
             logger.warning("Upstream HTTP error: status=%s", exc.code)
             self._send_json(exc.code, {"error": "Upstream model server error"})
             self._log_request(request_id, route_label, hit_sources, start_time, exc.code)
