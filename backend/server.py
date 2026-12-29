@@ -1152,6 +1152,36 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
             f"How can I help you with **{company_name}** today?"
         )
 
+    asks_am_i = re.search(
+        r"\b(?:am\s+i|(?:kya|what)\s+(?:me|main)\b.*\b(?:hu|hoon|hun))\b",
+        user_query,
+    )
+    if asks_am_i:
+        user_name = ""
+        non_names = {"looking", "interested", "here", "asking", "from", "not", "sure", "new", "good", "fine", "ok", "who", "a", "an", "the"}
+        for m in messages[:-1]:
+            if m.get("role") != "user":
+                continue
+            nm = re.search(r"\b(?:i\s*'?m|i\s+am|my\s+name\s+is|mera\s+naam)\s+([a-zA-Z]{2,20}(?:\s+[a-zA-Z]{2,20})?)", str(m.get("content", "")), flags=re.IGNORECASE)
+            if nm:
+                words = [w for w in nm.group(1).strip().split() if w.lower() not in non_names]
+                if words:
+                    user_name = " ".join(w.capitalize() for w in words[:2])
+        asked_vishal = has_any_word(user_query, ("vishal", "shah", "ceo", "founder", "owner"))
+        if user_name:
+            if asked_vishal and "vishal" not in user_name.lower():
+                return (
+                    f"No, you introduced yourself as **{user_name}**! "
+                    f"(**{ceo_name}** is the Founder & CEO of **{company_name}**.)"
+                )
+            return f"You introduced yourself as **{user_name}**! How can I help you with **{company_name}**?"
+        if asked_vishal:
+            return (
+                f"I don't know your name yet since you haven't introduced yourself! "
+                f"(For reference, **{ceo_name}** is the Founder & CEO of **{company_name}**.)"
+            )
+        return f"I don't know your name yet — feel free to introduce yourself or ask anything about **{company_name}**!"
+
     asks_who_are_you = bool(re.search(r"\bwho\s+(?:are|is)\s+you\b|\bwhat\s+are\s+you\b", user_query))
     asks_who_dev = bool(re.search(r"\bwho\s+(?:developed|created|made|built|owns|trained)\s+you\b", user_query))
     if asks_who_are_you or asks_who_dev:
@@ -1222,7 +1252,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
 
     is_casual_greeting = (not has_topic) and bool(
         re.search(
-            r"^\s*(hi|hello|hey|hii|helo|good\s+(morning|afternoon|evening|night)|bye|goodbye|thank\s*you|thanks|are\s+you\s+(still\s+)?there|still\s+there|how\s+are\s+you|kaise\s+ho)\b",
+            r"^\s*(?:ok(?:ay)?[\s,]+)?(?:hi|hello|hey|hii|helo|good\s+(?:morning|afternoon|evening|night|day)|have\s+a\s+(?:good|great|nice)\s+day|bye|goodbye|thank\s*you|thanks|are\s+you\s+(?:still\s+)?there|still\s+there|how\s+are\s+you|kaise\s+ho)\b",
             current_query.lower(),
         )
         and len(current_query.split()) <= 7
