@@ -981,7 +981,9 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             f"Only share {hr_email} or {hr_phone} when asked about HR, jobs, joining, or careers; for general/business/CEO inquiries use {official_email} or {head_phone}, and only include contact info when relevant. "
             "For travel/ticket bookings, clarify Opti Matrix is an IT company. "
             "For social media questions, share Opti Matrix's official company social media links from Company Data — never refuse as 'personal profiles'. "
-            "ALWAYS write responses using ONLY standard English/Latin letters (A-Z) — NEVER output Bengali, Devanagari/Hindi script, Arabic, Chinese, or any non-Latin script (even if the user asks for Hinglish, reply in English or Hinglish using Latin letters only). "
+            "Reply in the SAME language and script as the user's latest message: if the user writes in English or Hinglish (Latin letters A-Z), ALWAYS reply using ONLY English/Latin letters (A-Z) — NEVER output Bengali or non-Latin scripts. "
+            "('Hinglish' means Hindi+English written in English A-Z letters, e.g. 'Haan bilkul, aap kya jaanna chahte hain?' — NEVER Bengali.) "
+            "If the user writes in another language (such as Hindi Devanagari, Gujarati, Spanish, French, etc.), reply naturally in that same language. "
             "Never give vague filler like 'Let me know how we can proceed' without first giving the actual email, phone, or link from Company Data. "
             "Understand Hinglish queries and reply clearly using ONLY facts, emails, phones, URLs, and addresses in Company Data below, with 1-2 natural emojis. "
             "Never invent details or use '[Insert ...]' placeholders.\n\n"
@@ -992,19 +994,24 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             f"You are the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             f"Whenever the user asks who you are, introduce yourself as the AI Assistant of {company_name}. "
             f"If the user wants to build a website, mobile app, or software for their business, warmly welcome their inquiry and invite them to contact Sales at {sales_phone} or {official_email}. "
-            "ALWAYS respond using ONLY standard English/Latin letters (A-Z), never Bengali or other non-Latin scripts. "
+            "Reply in the SAME language and script as the user's latest message (if English or Hinglish in A-Z letters, use ONLY English/Latin letters A-Z, never Bengali). "
             "Otherwise, if no matching company data was found, clearly tell the user you do not have that specific information "
             f"and direct them to contact {company_name} at {official_email}, without inventing any details."
         )
 
-    trimmed_history = [
-        {
-            "role": str(m.get("role", "user")),
-            "content": str(m.get("content", ""))[:450],
-        }
-        for m in messages[-MAX_HISTORY_MESSAGES:]
-        if m.get("role") in {"user", "assistant"}
-    ]
+    # If the user's latest message is in Latin script (English/Hinglish), drop any
+    # corrupted non-Latin (e.g. Bengali/CJK) assistant turns from history so the
+    # small 1.7B model does not get stuck repeating the wrong script.
+    user_is_latin = not bool(re.search(r"[\u0900-\u0DFF\u4E00-\u9FFF\u0600-\u06FF]", current_query))
+    trimmed_history = []
+    for m in messages[-MAX_HISTORY_MESSAGES:]:
+        role = str(m.get("role", "user"))
+        if role not in {"user", "assistant"}:
+            continue
+        content = str(m.get("content", ""))[:450]
+        if role == "assistant" and user_is_latin and re.search(r"[\u0980-\u09FF\u4E00-\u9FFF]", content):
+            continue
+        trimmed_history.append({"role": role, "content": content})
     if trimmed_history and trimmed_history[-1]["role"] == "user":
         raw_last = trimmed_history[-1]["content"].strip()
         if current_query and current_query.lower() != raw_last.lower():
