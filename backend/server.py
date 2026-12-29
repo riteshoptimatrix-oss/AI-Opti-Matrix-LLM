@@ -1098,19 +1098,54 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             context_blocks = "\n\n".join(
                 f"[Source: {h['source']}]\n{h['text']}" for h in hits
             )[:1400]
+
+        # If user asks "who is X" and X is not in retrieved Company Data, refuse out-of-scope
+        who_m = re.match(r"^\s*who\s+(?:is|was|are)\s+([a-z][a-z\s]{1,40})\??\s*$", search_query.lower())
+        if who_m:
+            subject = who_m.group(1).strip()
+            subj_words = [w for w in subject.split() if len(w) >= 3 and w not in {"the", "you", "your", "ceo", "founder", "owner", "opti", "matrix"}]
+            if subj_words and not any(re.search(rf"\b{re.escape(w)}\b", context_blocks.lower()) for w in subj_words):
+                out_of_scope_sys = (
+                    f"You are the AI Assistant of {company_name}. "
+                    "The user asked about someone not in Opti Matrix Solutions' company data. "
+                    f"Politely decline in 1-2 short sentences: state that you can ONLY answer questions about {company_name} and do not have information about external people or topics, and invite them to ask about {company_name} or contact {official_email}. "
+                    "CRITICAL: Do NOT answer the question or provide any external facts. "
+                    "Use ONLY English/Latin letters (A-Z) if they wrote in English/Hinglish."
+                )
+                return [{"role": "system", "content": out_of_scope_sys}, {"role": "user", "content": current_query}], []
+
         system_prompt = (
             f"You are the AI Assistant of {company_name} (IT, Web & Mobile App Development). "
-            "Answer clearly in a warm Gemini-style using ONLY facts, addresses, emails, phones, and URLs from Company Data below — never invent or substitute URLs. "
+            "Answer clearly in a warm Gemini-style using ONLY facts, addresses, emails, phones, and URLs from Company Data below — never invent or substitute URLs, and never answer external/general-knowledge questions outside Company Data. "
             "Reply in the user's language/script (use ONLY A-Z Latin letters for English/Hinglish, never Bengali). "
             "Keep answers concise with clean bullet points.\n\n"
             f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
         )
     else:
+        in_company_scope = has_any_word(
+            search_query,
+            (
+                "opti", "matrix", "optimatrix", "website", "app", "software", "project", "projects",
+                "service", "services", "company", "business", "develop", "build", "you", "your",
+                "me", "my", "i", "contact", "office", "ceo", "founder", "team", "hr", "job",
+                "career", "payment", "price", "cost", "quotation", "social",
+            ),
+        )
+        if not in_company_scope:
+            out_of_scope_sys = (
+                f"You are the AI Assistant of {company_name}. "
+                "The user asked something outside Opti Matrix Solutions' company data. "
+                f"Politely decline in 1-2 short sentences: state that you can ONLY answer questions about {company_name} (services, projects, leadership, offices, and contact) and do not have information outside company data, and invite them to ask about {company_name} or contact {official_email}. "
+                "CRITICAL: Do NOT answer the user's out-of-scope question or provide any external facts. "
+                "Use ONLY English/Latin letters (A-Z) if they wrote in English/Hinglish."
+            )
+            return [{"role": "system", "content": out_of_scope_sys}, {"role": "user", "content": current_query}], []
+
         system_prompt = (
             f"You are the AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             "Answer directly and warmly in the user's language/script (ONLY A-Z Latin letters for English/Hinglish, never Bengali). "
             "If the user asks 'who am I?', honestly say you don't know their name/identity yet unless they share it (do NOT confuse 'who am I?' with 'who are you?'). "
-            "STRICT: Never guess timings, hours, prices, or URLs not in Company Reference below; if missing, direct them to "
+            "STRICT: Only answer using Company Reference below. Never answer general-knowledge/external questions or guess timings, hours, prices, or URLs not in Company Reference; if missing, politely say you only have Opti Matrix Solutions' data and direct them to "
             f"{official_email} or {head_phone}.\n\n"
             f"Company Reference: {quick_facts}"
         )
