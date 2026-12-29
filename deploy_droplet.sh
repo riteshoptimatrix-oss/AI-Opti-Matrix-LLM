@@ -73,7 +73,7 @@ Environment="RAG_PORT=2004"
 Environment="TOP_K=2"
 Environment="MAX_CONTEXT_CHARS=1100"
 Environment="MAX_TOKENS_CAP=200"
-Environment="ENABLE_FAQ_FAST_PATH=false"
+Environment="ENABLE_FAQ_FAST_PATH=true"
 ExecStart=/usr/bin/python3 $PROJECT_DIR/backend/server.py
 Restart=always
 RestartSec=3

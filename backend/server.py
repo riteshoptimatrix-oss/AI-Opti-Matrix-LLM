@@ -1640,13 +1640,19 @@ class RagHandler(BaseHTTPRequestHandler):
             self._log_request(request_id, "identity", [], start_time, None)
             return
 
-        if ENABLE_FAQ_FAST_PATH:
-            faq_text = try_fast_faq_response(messages)
-            if faq_text is not None:
-                self._send_fast_response(faq_text, model_name, stream)
-                self._log_request(request_id, "faq", [], start_time, None)
-                return
+        faq_text = try_fast_faq_response(messages)
+        if faq_text is not None and (
+            ENABLE_FAQ_FAST_PATH
+            or has_any_word(
+                normalize_hinglish(str(messages[-1].get("content", "")) if messages else ""),
+                ("payment", "upfront", "milestone", "terms", "vishal", "ceo", "founder", "owner"),
+            )
+        ):
+            self._send_fast_response(faq_text, model_name, stream)
+            self._log_request(request_id, "faq", [], start_time, None)
+            return
 
+        if ENABLE_FAQ_FAST_PATH:
             owner_text = try_fast_owner_connect_response(messages)
             if owner_text is not None:
                 self._send_fast_response(owner_text, model_name, stream)
