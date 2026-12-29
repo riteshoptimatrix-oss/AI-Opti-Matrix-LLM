@@ -1129,7 +1129,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         )
         system_prompt = (
             f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
-            "Write in a warm, friendly, easy-to-understand Gemini-style like a helpful human advisor: start with 1 friendly intro sentence, explain points clearly using descriptive bullet points (never robotic 'Yes.' bullets or dense walls of text), and add 1-2 natural emojis. "
+            "Write in a warm, friendly, easy-to-understand Gemini-style like a helpful human advisor: start with 1 friendly sentence and explain points clearly using descriptive bullet points (never robotic 'Yes.' bullets or dense walls of text). "
             "Answer ONLY the user's latest question directly — NEVER repeat an earlier answer. For job/career/interview inquiries, share HR Email and HR Phone. "
             "Use ONLY facts, addresses, emails, phones, and URLs from Core Facts and Company Data below — never invent or substitute URLs/owners, and never answer external/general-knowledge questions outside Company Data. "
             "Reply in the user's language/script (use ONLY A-Z Latin letters for English/Hinglish, never Bengali).\n\n"
