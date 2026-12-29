@@ -1783,15 +1783,21 @@
                 };
                 updateSendState();
 
+                const compactHistory = history.slice(-12).map(({ role, content }) => ({
+                    role,
+                    content: String(content || "").slice(0, 1200),
+                }));
                 const sessions = state.chats
                     .filter((c) => c.messages.some((m) => !m.pending))
+                    .slice(0, 12)
                     .map((c) => ({
                         id: c.id,
                         title: c.title,
                         updated: c.updated,
                         messages: c.messages
                             .filter((m) => !m.pending)
-                            .map(({ role, content }) => ({ role, content })),
+                            .slice(-8)
+                            .map(({ role, content }) => ({ role, content: String(content || "").slice(0, 300) })),
                     }));
 
                 try {
@@ -1800,7 +1806,7 @@
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
                             model: MODEL_NAME,
-                            messages: history,
+                            messages: compactHistory,
                             client_id: CLIENT_ID,
                             chat_id: chat.id,
                             sessions,
