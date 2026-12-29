@@ -1069,8 +1069,8 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             try:
                 apps = json.loads((INDEX.data_dir / "App Projects.json").read_text(encoding="utf-8", errors="replace"))
                 if isinstance(apps, list):
-                    proj_lines.append(f"Mobile App Projects ({len(apps)} total, App Portfolio: {facts.get('portfolio', {}).get('app_url', '')}):")
-                    for p in apps[:18]:
+                    proj_lines.append(f"Mobile App Projects ({len(apps)} total, App Portfolio: {portfolio.get('app_url', '')}):")
+                    for p in apps[:8]:
                         proj_lines.append(f"- {p.get('project_name', '')}")
             except Exception:
                 pass
@@ -1081,8 +1081,8 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
                     if matched_tech:
                         webs = [w for w in webs if str(w.get("programming_language", "")).lower() == matched_tech.lower()]
                     label = matched_tech or "Website"
-                    proj_lines.append(f"{label} Projects ({len(webs)} total, Web Portfolio: {facts.get('portfolio', {}).get('web_url', '')}):")
-                    for w in webs[:12]:
+                    proj_lines.append(f"{label} Projects ({len(webs)} total, Web Portfolio: {portfolio.get('web_url', '')}):")
+                    for w in webs[:7]:
                         name = str(w.get("project_name", "")).strip()
                         site = str(w.get("project_site", "")).strip()
                         proj_lines.append(f"- {name}: {site}" if site else f"- {name}")
@@ -1092,9 +1092,13 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             extra_project_context = "\n[Source: Project Data]\n" + "\n".join(proj_lines)
 
     if hits or extra_project_context:
-        context_blocks = "\n\n".join(
-            f"[Source: {h['source']}]\n{h['text']}" for h in hits
-        ) + extra_project_context
+        if extra_project_context:
+            # Keep total prompt well under Droplet's 1024-token context limit
+            context_blocks = extra_project_context.strip()
+        else:
+            context_blocks = "\n\n".join(
+                f"[Source: {h['source']}]\n{h['text']}" for h in hits
+            )[:750]
         system_prompt = (
             f"You are the AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             "Respond in a warm, clear, well-structured Gemini-like style: start with a direct helpful answer, use clean bullet points with **bold** labels and clickable Markdown links using the real name as link text (e.g. [Opti Matrix](https://www.optimatrix.in/)), and keep it concise with 1-2 natural emojis. "
