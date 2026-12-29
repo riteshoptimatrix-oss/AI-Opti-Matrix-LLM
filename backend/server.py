@@ -1109,6 +1109,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         system_prompt = (
             f"You are the AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             "Answer directly and warmly in the user's language/script (ONLY A-Z Latin letters for English/Hinglish, never Bengali). "
+            "If the user asks 'who am I?', honestly say you don't know their name/identity yet unless they share it (do NOT confuse 'who am I?' with 'who are you?'). "
             "STRICT: Never guess timings, hours, prices, or URLs not in Company Reference below; if missing, direct them to "
             f"{official_email} or {head_phone}.\n\n"
             f"Company Reference: {quick_facts}"
