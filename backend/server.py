@@ -51,8 +51,8 @@ PORT = int(os.environ.get("RAG_PORT", "2004"))
 
 CHUNK_MAX_CHARS = 1200
 CHUNK_OVERLAP_CHARS = 100
-TOP_K = int(os.environ.get("TOP_K", "3"))
-MAX_CONTEXT_CHARS = int(os.environ.get("MAX_CONTEXT_CHARS", "2400"))
+TOP_K = int(os.environ.get("TOP_K", "2"))
+MAX_CONTEXT_CHARS = int(os.environ.get("MAX_CONTEXT_CHARS", "1200"))
 MAX_CHUNKS_PER_SOURCE = int(os.environ.get("MAX_CHUNKS_PER_SOURCE", "2"))
 MAX_HISTORY_MESSAGES = 4
 MIN_SCORE = float(os.environ.get("MIN_SCORE", "0.5"))
@@ -1928,36 +1928,32 @@ def build_rag_messages_with_sources(
             if asks_hr_name else ""
         )
         core_facts = (
-            f"Bot Name: Opti Matrix AI | Company: {company_name} | "
-            f"Founder & CEO (human): {ceo.get('name', 'Vishal Shah')} | "
-            f"Total Branches/Offices: {len(offices_list)} ({', '.join(offices_list)}) | "
-            + (f"Office Timings: {office_timings} | " if office_timings else "")
-            + f"Email: {official_email} | Sales: {sales_phone} | Head Office: {head_phone} | HR: {hr_email} / {hr_phone}"
+            f"Bot: Opti Matrix AI | Company: {company_name} | CEO: {ceo.get('name', 'Vishal Shah')} | "
+            f"Branches: {len(offices_list)} | Email: {hr_email if asks_hr else official_email}"
+            + (f" | HR Phone: {hr_phone}" if asks_hr else "")
+            + (f" | Timings: {office_timings}" if office_timings else "")
             + payment_summary
             + price_summary
             + hr_name_summary
         )
         hr_note = (
-            f"IMPORTANT: The user is asking about joining/jobs/HR — ALWAYS include HR Email ({hr_email}) and HR Phone ({hr_phone}) in your reply. "
+            f"IMPORTANT: Always share HR Email ({hr_email}) and HR Phone ({hr_phone}) so the user can apply directly. "
             if asks_hr else ""
         )
         price_note = (
-            f"IMPORTANT: The user is asking about cost/pricing/quote — ALWAYS include Sales Phone ({sales_phone}) and Email ({official_email}) so they can call for an exact price. "
+            f"Include Sales Phone ({sales_phone}) and Email ({official_email}) for an exact quote. "
             if asks_price_quote else ""
         )
         website_note = (
-            "IMPORTANT: The user is asking for the website — ALWAYS include the full clickable URL https://www.optimatrix.in/ (and https://www.optiinfo.com/ if mentioned) in your reply. "
+            "Include https://www.optimatrix.in/ in your reply. "
             if has_any_word(search_query, ("website", "site", "url", "domain")) and not has_any_word(search_query, ("project", "projects", "portfolio"))
             else ""
         )
         system_prompt = (
-            f"You are the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
-            "Communicate like a knowledgeable, warm, and professional human consultant: start with a clear, direct opening sentence, "
-            "organize details with clean bullet points or numbered steps when helpful, and end with a natural next step or clarifying question when relevant. "
+            f"You are Opti Matrix AI, the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
+            "Be warm, clear, and concise—answer ONLY what the user asked in 2-5 short sentences or clean bullet points without adding unrelated departments or extra info. "
             f"{hr_note}{price_note}{website_note}"
-            "Understand the user's intent from the conversation history and answer their latest question directly and accurately without repeating earlier replies. "
-            "Ground every fact, address, email, phone number, URL, and project detail strictly in Core Facts and Company Data below—if a specific detail is not listed, say so honestly and share the relevant contact. "
-            "Match the user's language/script (use standard English A-Z for English or Hinglish queries).\n\n"
+            "Use conversation context and ONLY facts from Core Facts and Company Data below (reply in English A-Z for English/Hinglish).\n\n"
             f"Core Facts: {core_facts}\n\n"
             f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
         )
@@ -1999,26 +1995,24 @@ def build_rag_messages_with_sources(
             return [{"role": "system", "content": out_of_scope_sys}, {"role": "user", "content": current_query}], []
 
         system_prompt = (
-            f"You are the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
-            "Respond naturally, warmly, and professionally like a helpful solutions consultant, using the conversation history to stay context-aware. "
-            "Use standard English (Latin A-Z) for English/Hinglish queries. "
-            "Stay strictly grounded in the Company Reference below: never invent facts, timings, prices, or URLs, and if a detail is not in our records, politely let the user know and direct them to "
+            f"You are Opti Matrix AI, the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
+            "Reply warmly and concisely in English (A-Z) using conversation context. "
+            "Only use Company Reference below; never guess timings, prices, or URLs, and if missing direct to "
             f"{official_email} or {head_phone}.\n\n"
             f"Company Reference: {quick_facts}"
         )
 
-    # Keep a compact multi-turn history window so 2048-token context stays well within budget
-    # while preserving conversational continuity across follow-up questions.
+    # Keep a compact multi-turn history window so CPU prefill stays fast while preserving context.
     user_is_latin = not bool(re.search(r"[\u0900-\u0DFF\u4E00-\u9FFF\u0600-\u06FF]", current_query))
     trimmed_history: list[dict[str, str]] = []
     history_chars = 0
-    history_slice = messages[-6:]
+    history_slice = messages[-4:]
     last_idx = len(history_slice) - 1
     for idx, m in enumerate(history_slice):
         role = str(m.get("role", "user"))
         if role not in {"user", "assistant"}:
             continue
-        max_msg_chars = 800 if idx == last_idx else 350
+        max_msg_chars = 600 if idx == last_idx else (220 if role == "assistant" else 400)
         content = str(m.get("content", ""))[:max_msg_chars]
         if role == "assistant" and user_is_latin and re.search(r"[\u0980-\u09FF\u4E00-\u9FFF]", content):
             continue
@@ -2026,7 +2020,7 @@ def build_rag_messages_with_sources(
             continue
         if role == "assistant" and re.search(r"\bi\s+am\s+(?!the\s+official\s+ai|an?\s+ai|opti\s+matrix)", content.lower()):
             continue
-        if idx < last_idx and history_chars + len(content) > 1200 and trimmed_history:
+        if idx < last_idx and history_chars + len(content) > 700 and trimmed_history:
             continue
         trimmed_history.append({"role": role, "content": content})
         history_chars += len(content)
@@ -2190,6 +2184,8 @@ class RagHandler(BaseHTTPRequestHandler):
         model_name = str(payload.get("model") or DEFAULT_MODEL)
         guided_messages: list[dict[str, str]] | None = None
         varied_reply = False
+        append_suffix = ""
+        guided_max_tokens: int | None = None
 
         memory_text = try_fast_memory_response(
             messages, str(chat_id) if chat_id is not None else None, ordered_sessions
@@ -2203,13 +2199,14 @@ class RagHandler(BaseHTTPRequestHandler):
                 {
                     "role": "system",
                     "content": (
-                        f"You are the official AI Assistant of {FACTS.get().get('company_name', 'Opti Matrix Solutions')}. "
-                        "Answer the user's question about their chat history or previous messages naturally and clearly using ONLY the Verified Memory below.\n\n"
-                        f"Verified Memory:\n{memory_text[:1500]}"
+                        f"You are Opti Matrix AI, the official AI Assistant of {FACTS.get().get('company_name', 'Opti Matrix Solutions')}. "
+                        "Answer the user's question about their chat history clearly using ONLY the Verified Memory below.\n\n"
+                        f"Verified Memory:\n{memory_text[:1200]}"
                     ),
                 },
                 {"role": "user", "content": str(messages[-1].get("content", "")) if messages else ""},
             ]
+            guided_max_tokens = 180
 
         if ENABLE_FAQ_FAST_PATH:
             faq_text = try_fast_faq_response(messages)
@@ -2225,18 +2222,34 @@ class RagHandler(BaseHTTPRequestHandler):
                     self._send_fast_response(project_text, model_name, stream)
                     self._log_request(request_id, "project", [], start_time, None)
                     return
-                guided_messages = [
-                    {
-                        "role": "system",
-                        "content": (
-                            f"You are Opti Matrix AI, the official AI Assistant of {FACTS.get().get('company_name', 'Opti Matrix Solutions')}. "
-                            "Respond naturally and helpfully to the user's portfolio/project request using the Verified Project Data below. "
-                            "Highlight key projects cleanly with clickable links and include the portfolio URL.\n\n"
-                            f"Verified Project Data:\n{project_text[:min(MAX_CONTEXT_CHARS, 1100)]}"
-                        ),
-                    },
-                    {"role": "user", "content": str(messages[-1].get("content", "")) if messages else ""},
-                ]
+                list_start = project_text.find("### ")
+                if list_start != -1:
+                    append_suffix = project_text[list_start:].strip()
+                    guided_messages = [
+                        {
+                            "role": "system",
+                            "content": (
+                                f"You are Opti Matrix AI, the official AI Assistant of {FACTS.get().get('company_name', 'Opti Matrix Solutions')}. "
+                                "Write ONLY 1 warm, natural sentence introducing the matching projects for the user's request. "
+                                "Do NOT list any project names or URLs yourself because the verified list will appear right below your sentence."
+                            ),
+                        },
+                        {"role": "user", "content": str(messages[-1].get("content", "")) if messages else ""},
+                    ]
+                    guided_max_tokens = 55
+                else:
+                    guided_messages = [
+                        {
+                            "role": "system",
+                            "content": (
+                                f"You are Opti Matrix AI, the official AI Assistant of {FACTS.get().get('company_name', 'Opti Matrix Solutions')}. "
+                                "Respond naturally using the Verified Project Data below.\n\n"
+                                f"Verified Project Data:\n{project_text[:min(MAX_CONTEXT_CHARS, 1100)]}"
+                            ),
+                        },
+                        {"role": "user", "content": str(messages[-1].get("content", "")) if messages else ""},
+                    ]
+                    guided_max_tokens = 220
 
         if guided_messages is None:
             unavailable_text = try_fast_unavailable_fact_response(messages)
@@ -2334,6 +2347,7 @@ class RagHandler(BaseHTTPRequestHandler):
         base_temp = _clamp_float(payload.get("temperature"), 0.3 if hit_sources else 0.35, 0.0, 1.0)
         if varied_reply:
             base_temp = min(max(base_temp, 0.4), 0.45)
+        default_tokens = guided_max_tokens if guided_max_tokens is not None else (100 if varied_reply else 160)
         upstream_payload = {
             "model": model_name,
             "messages": rag_messages,
@@ -2341,7 +2355,7 @@ class RagHandler(BaseHTTPRequestHandler):
             "temperature": base_temp,
             "top_p": _clamp_float(payload.get("top_p"), 0.9, 1e-6, 1.0),
             "repeat_penalty": _clamp_float(payload.get("repeat_penalty"), 1.15, 0.5, 2.0),
-            "max_tokens": _clamp_int(payload.get("max_tokens"), 380, 1, MAX_TOKENS_CAP),
+            "max_tokens": _clamp_int(payload.get("max_tokens"), default_tokens, 1, MAX_TOKENS_CAP),
             "chat_template_kwargs": {"enable_thinking": enable_thinking},
         }
 
@@ -2389,10 +2403,37 @@ class RagHandler(BaseHTTPRequestHandler):
                     collected: list[str] = []
                     saw_done = False
                     client_disconnected = False
+                    suffix_emitted = False
                     while True:
                         line = resp.readline()
                         if not line:
                             break
+                        if line.startswith(b"data:"):
+                            raw_p = line[5:].strip()
+                            if raw_p == b"[DONE]":
+                                saw_done = True
+                                if append_suffix and not suffix_emitted and not client_disconnected:
+                                    suffix_emitted = True
+                                    suffix_chunk = {
+                                        "id": "chatcmpl-suffix",
+                                        "object": "chat.completion.chunk",
+                                        "model": model_name,
+                                        "choices": [{"index": 0, "delta": {"content": "\n\n" + append_suffix}, "finish_reason": None}],
+                                    }
+                                    try:
+                                        self.wfile.write(f"data: {json.dumps(suffix_chunk)}\n\n".encode("utf-8"))
+                                        self.wfile.flush()
+                                        collected.append("\n\n" + append_suffix)
+                                    except (BrokenPipeError, ConnectionResetError):
+                                        client_disconnected = True
+                                        break
+                            elif raw_p:
+                                try:
+                                    delta = json.loads(raw_p).get("choices", [{}])[0].get("delta", {}).get("content")
+                                    if isinstance(delta, str):
+                                        collected.append(delta)
+                                except Exception:
+                                    logger.warning("Malformed SSE chunk from upstream")
                         try:
                             self.wfile.write(line)
                             if line in (b"\n", b"\r\n"):
@@ -2401,17 +2442,19 @@ class RagHandler(BaseHTTPRequestHandler):
                             client_disconnected = True
                             logger.info("Client disconnected during SSE stream")
                             break
-                        if line.startswith(b"data:"):
-                            raw_p = line[5:].strip()
-                            if raw_p == b"[DONE]":
-                                saw_done = True
-                            elif raw_p:
-                                try:
-                                    delta = json.loads(raw_p).get("choices", [{}])[0].get("delta", {}).get("content")
-                                    if isinstance(delta, str):
-                                        collected.append(delta)
-                                except Exception:
-                                    logger.warning("Malformed SSE chunk from upstream")
+                    if append_suffix and not suffix_emitted and not client_disconnected:
+                        suffix_chunk = {
+                            "id": "chatcmpl-suffix",
+                            "object": "chat.completion.chunk",
+                            "model": model_name,
+                            "choices": [{"index": 0, "delta": {"content": "\n\n" + append_suffix}, "finish_reason": None}],
+                        }
+                        try:
+                            self.wfile.write(f"data: {json.dumps(suffix_chunk)}\n\n".encode("utf-8"))
+                            self.wfile.flush()
+                            collected.append("\n\n" + append_suffix)
+                        except (BrokenPipeError, ConnectionResetError):
+                            client_disconnected = True
                     full_reply = "".join(collected).strip()
                     if full_reply and saw_done and not client_disconnected and resp.status == 200:
                         self._cache_put(cache_key, full_reply)
@@ -2423,6 +2466,8 @@ class RagHandler(BaseHTTPRequestHandler):
                         raw_content = msg_obj.get("content", "")
                         if isinstance(raw_content, str):
                             cleaned_content = re.sub(r"<think>[\s\S]*?</think>", "", raw_content, flags=re.IGNORECASE).strip()
+                            if append_suffix:
+                                cleaned_content = f"{cleaned_content}\n\n{append_suffix}".strip()
                             if cleaned_content != raw_content:
                                 msg_obj["content"] = cleaned_content
                                 body = json.dumps(parsed_body).encode("utf-8")

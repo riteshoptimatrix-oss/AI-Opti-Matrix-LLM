@@ -240,6 +240,49 @@ class RagBackendTests(unittest.TestCase):
                     data = json.loads(r.read().decode("utf-8"))
                     self.assertIn("Atal Hospitality", data["choices"][0]["message"]["content"])
                     conn.close()
+
+            # 6. Hybrid project streaming (LLM intro + verified project list suffix, no fast-path bypass)
+            sse_mock = (
+                b'data: {"choices":[{"index":0,"delta":{"content":"Here are our WordPress projects:"},"finish_reason":null}]}\n\n'
+                b'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n'
+                b"data: [DONE]\n\n"
+            )
+
+            class _FakeResp:
+                status = 200
+                headers = {"Content-Type": "text/event-stream"}
+
+                def __init__(self, raw: bytes) -> None:
+                    self._lines = raw.splitlines(keepends=True)
+                    self._i = 0
+
+                def readline(self) -> bytes:
+                    if self._i >= len(self._lines):
+                        return b""
+                    line = self._lines[self._i]
+                    self._i += 1
+                    return line
+
+                def __enter__(self) -> "_FakeResp":
+                    return self
+
+                def __exit__(self, *args: object) -> None:
+                    return None
+
+            with patch("urllib.request.urlopen", return_value=_FakeResp(sse_mock)):
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn.request(
+                    "POST",
+                    "/v1/chat/completions",
+                    body=json.dumps({"messages": [{"role": "user", "content": "Show me WordPress websites developed by Opti Matrix"}], "stream": True}),
+                    headers={"Content-Type": "application/json"},
+                )
+                r = conn.getresponse()
+                self.assertEqual(r.status, 200)
+                stream_body = r.read().decode("utf-8")
+                self.assertIn("Here are our WordPress projects:", stream_body)
+                self.assertIn("Matching Website Projects", stream_body)
+                conn.close()
         finally:
             srv.shutdown()
             srv.server_close()
