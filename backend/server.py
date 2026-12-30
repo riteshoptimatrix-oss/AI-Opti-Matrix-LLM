@@ -1338,6 +1338,8 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
             return f"Goodbye{name_part}! Reach out anytime you need help with **{company_name}**. 😊"
         if re.search(r"^\s*(?:no|nope|nah|nothing|all\s+good)(?:[\s,]+(?:thanks|thank\s*you|i\s+don'?t\s+need(?:\s+anything)?|not\s+now|all\s+good|nothing))?[\s!.]*$", user_query):
             return f"Alright, no problem{name_part}! Feel free to reach out anytime you need help with **{company_name}**. 😊"
+        if re.search(r"^\s*(?:ohh?[\s,.]+)?(?:ok(?:ay)?)(?:[\s,.]+ok(?:ay)?)*[\s!.]*$", user_query):
+            return f"Great{name_part}! Let me know anytime you need help with **{company_name}**. 😊"
         gm = re.search(r"^\s*(?:hi|hello|hey)?[\s,]*good\s+(morning|afternoon|evening)\b", user_query)
         if gm:
             part = gm.group(1)
@@ -1685,10 +1687,14 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             f"IMPORTANT: The user is asking about joining/jobs/HR — ALWAYS include HR Email ({hr_email}) and HR Phone ({hr_phone}) in your reply. "
             if asks_hr else ""
         )
+        price_note = (
+            f"IMPORTANT: The user is asking about cost/pricing/quote — ALWAYS include Sales Phone ({sales_phone}) and Email ({official_email}) so they can call for an exact price. "
+            if asks_price_quote else ""
+        )
         system_prompt = (
             f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             "Write in a warm, friendly, easy-to-understand Gemini-style like a helpful human advisor: start with 1 friendly sentence and explain points clearly using descriptive bullet points (never robotic 'Yes.' bullets or dense walls of text). "
-            f"{hr_note}"
+            f"{hr_note}{price_note}"
             "Answer ONLY the user's latest question directly — NEVER repeat an earlier answer. For job/career/interview inquiries, share HR Email and HR Phone. "
             "Use ONLY facts, addresses, emails, phones, and URLs from Core Facts and Company Data below — never invent or substitute URLs/owners, and never answer external/general-knowledge questions outside Company Data. "
             "Reply in the user's language/script (use ONLY A-Z Latin letters for English/Hinglish, never Bengali).\n\n"
