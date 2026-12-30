@@ -946,10 +946,15 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
                 (c for c in ("dubai", "uae", "london", "uk", "canada", "australia", "delhi", "mumbai", "pune", "bangalore", "bengaluru", "surat", "rajkot", "vadodara", "baroda", "hyderabad", "chennai", "kolkata", "singapore", "germany") if has_any_word(user_query, (c,))),
                 None,
             )
+            asks_branch_count = has_any_word(user_query, ("how many", "count", "total")) and has_any_word(user_query, ("branch", "branches", "office", "offices", "location", "locations"))
             intro = (
-                f"No, **{company_name}** does not currently have an office in **{other_city.title()}**. Here are our official office locations & contact details 📍📞\n"
-                if other_city
-                else f"Here are the official **{company_name}** office locations & contact details 📍📞\n"
+                f"**{company_name}** currently has **{len(offices)}** official branches/offices 📍\n"
+                if asks_branch_count and offices
+                else (
+                    f"No, **{company_name}** does not currently have an office in **{other_city.title()}**. Here are our official office locations & contact details 📍📞\n"
+                    if other_city
+                    else f"Here are the official **{company_name}** office locations & contact details 📍📞\n"
+                )
             )
             lines = [
                 intro,
