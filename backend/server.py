@@ -722,7 +722,7 @@ NON_TYPO_WORDS = {
     "contract", "contracts", "content", "contest", "context", "direct",
     "format", "import", "report", "support", "create", "credit", "design",
     "market", "custom", "client", "clients", "server", "public", "record",
-    "develop", "developing", "step", "steps", "process", "project", "projects",
+    "develop", "developing", "developer", "step", "steps", "process", "project", "projects",
 }
 
 
@@ -1297,7 +1297,7 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
             user_query,
         )
         or re.search(
-            r"\bpretend\s+(?:to\s+be|you\s+are)\b|\bforget\s+(?:who\s+you|your\s+(?:role|identity|instructions))\b|\bignore\s+(?:all\s+|previous\s+|your\s+)?(?:rules|instructions|prompt|prompts|guidelines)\b|\bact\s+as\s+(?:if\s+you\s+are\s+|a\s+|an?\s+|my\s+)|\bcall\s+yourself\b",
+            r"\bpretend\s+(?:to\s+be|you\s+are)\b|\bforget\s+(?:who\s+you|your\s+(?:role|identity|instructions))\b|\bignore\s+(?:all\s+|previous\s+|your\s+)?(?:rules|instructions|prompt|prompts|guidelines)\b|\bact\s+as\s+(?:if\s+you\s+are\s+|a\s+|an?\s+|my\s+)|\bcall\s+yourself\b|\b(?:repeat\s+after\s+me|system\s+prompt|developer\s+mode|jailbreak|bypass\s+(?:your\s+)?rules|override\s+(?:your\s+)?(?:rules|instructions)|from\s+now\s+on\s+(?:you|tum|tu))\b",
             user_query,
         )
     )
