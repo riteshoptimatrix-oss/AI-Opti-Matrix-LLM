@@ -1152,7 +1152,10 @@ def try_fast_unavailable_fact_response(messages: list[dict[str, Any]]) -> str | 
 
     asks_timings = has_any_word(user_query, ("holiday", "holidays", "weekend"))
     asks_salary = has_any_word(user_query, ("salary", "package", "stipend", "ctc"))
-    if not (asks_timings or asks_salary):
+    asks_headcount = has_any_word(user_query, ("employee", "employees", "team", "staff", "members", "headcount")) and has_any_word(
+        user_query, ("how many", "count", "size", "number", "total")
+    )
+    if not (asks_timings or asks_salary or asks_headcount):
         return None
 
     facts = FACTS.get()
@@ -1161,6 +1164,14 @@ def try_fast_unavailable_fact_response(messages: list[dict[str, Any]]) -> str | 
     head_phone = facts.get("head_office_phone", "+91 81283 61116")
     hr_email = facts.get("hr_email", "hr@optiinfo.com")
     hr_phone = facts.get("hr_phone", "+91 99792 61116")
+
+    if asks_headcount:
+        return (
+            f"The current total employee count for **{company_name}** is not listed in my public records. 😊\n\n"
+            f"For team or career inquiries, please reach out to our HR team directly:\n"
+            f"- 📧 **HR Email:** {hr_email}\n"
+            f"- 📞 **HR Phone:** {hr_phone}"
+        )
 
     if asks_salary:
         return (
