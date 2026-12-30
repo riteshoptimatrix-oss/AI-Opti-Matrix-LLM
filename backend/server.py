@@ -623,11 +623,14 @@ def try_fast_memory_response(
         if m.get("role") == "user"
     ]
 
+    # ChatUI sidebar displays sessions newest-first (b.updated - a.updated)
+    sidebar_sessions = list(reversed(ordered_sessions))
+
     if has_any_word(user_query, ("chat history", "all chats", "my chats")):
-        if not ordered_sessions:
+        if not sidebar_sessions:
             return "📝 No chat sessions are recorded in memory yet."
-        lines = [f"🗂️ Here is your **Chat History** ({len(ordered_sessions)} sessions):\n"]
-        for i, s in enumerate(ordered_sessions, 1):
+        lines = [f"🗂️ Here is your **Chat History** ({len(sidebar_sessions)} sessions):\n"]
+        for i, s in enumerate(sidebar_sessions, 1):
             u_count = sum(1 for m in s["messages"] if m["role"] == "user")
             lines.append(f"{i}. **{s['title']}** ({u_count} user messages)")
         return "\n".join(lines)
@@ -638,7 +641,7 @@ def try_fast_memory_response(
     ordinal, from_end = parsed
 
     asks_message_only = has_any_word(user_query, ("message", "question", "sawaal", "pucha"))
-    if asks_message_only or len(ordered_sessions) <= 1:
+    if asks_message_only or len(sidebar_sessions) <= 1:
         if not prior_user_msgs:
             return "📝 There are no earlier messages in this chat session yet."
         idx = (len(prior_user_msgs) - ordinal) if from_end else (ordinal - 1)
@@ -647,16 +650,15 @@ def try_fast_memory_response(
         label = f"last #{ordinal}" if from_end else f"#{idx + 1}"
         return f"💬 Your {label} message in this chat (#{idx + 1}) was:\n\n> {prior_user_msgs[idx]}"
 
-    # Session-wise recall
+    # Session-wise recall (aligned with ChatUI sidebar newest-first order)
     if from_end:
-        # 'last' (1) means the previous session before current (if current is last), or last Nth
-        s_idx = len(ordered_sessions) - ordinal - (1 if ordered_sessions[-1].get("id") == chat_id else 0)
+        s_idx = (ordinal - 1) + (1 if sidebar_sessions[0].get("id") == chat_id else 0)
     else:
         s_idx = ordinal - 1
-    if s_idx < 0 or s_idx >= len(ordered_sessions):
-        return f"🗂️ You currently have **{len(ordered_sessions)}** chat session(s), so that session was not found."
+    if s_idx < 0 or s_idx >= len(sidebar_sessions):
+        return f"🗂️ You currently have **{len(sidebar_sessions)}** chat session(s), so that session was not found."
 
-    sess = ordered_sessions[s_idx]
+    sess = sidebar_sessions[s_idx]
     lines = [f"🗂️ **Chat Session #{s_idx + 1}:** *{sess['title']}*\n"]
     for m in sess["messages"][:6]:
         who = "🧑 **You:**" if m["role"] == "user" else "🤖 **Opti Matrix AI:**"
