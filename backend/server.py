@@ -42,7 +42,7 @@ COMPANY_DATA_DIR = (
 LLAMA_CHAT_URL = os.environ.get("LLAMA_CHAT_URL", "http://127.0.0.1:1510/v1/chat/completions")
 DEFAULT_MODEL = os.environ.get("DEFAULT_MODEL", "Qwen_Qwen3-1.7B-Q4_K_M.gguf")
 ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
-ENABLE_FAQ_FAST_PATH = os.environ.get("ENABLE_FAQ_FAST_PATH", "true").lower() in ("1", "true", "yes")
+ENABLE_FAQ_FAST_PATH = os.environ.get("ENABLE_FAQ_FAST_PATH", "false").lower() in ("1", "true", "yes")
 HOST = os.environ.get("RAG_HOST", "127.0.0.1")
 PORT = int(os.environ.get("RAG_PORT", "2004"))
 
@@ -1433,7 +1433,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     prev_query = user_msgs[-2] if len(user_msgs) >= 2 else ""
     has_topic = has_any_word(
         current_query,
-        ("branch", "branches", "office", "offices", "location", "locations", "address", "addresses", "owner", "ceo", "founder", "payment", "project", "projects", "website", "websites", "history", "contact", "connect", "email", "hr", "job", "jobs", "join", "career", "careers", "hiring", "apply", "interview", "timing", "timings", "hours", "service", "services", "social", "instagram", "insta", "facebook", "fb", "linkedin", "twitter", "youtube", "pinterest", "profile", "profiles"),
+        ("branch", "branches", "office", "offices", "location", "locations", "address", "addresses", "owner", "ceo", "founder", "payment", "price", "pricing", "cost", "quote", "quotation", "budget", "project", "projects", "website", "websites", "history", "contact", "connect", "email", "hr", "job", "jobs", "join", "career", "careers", "hiring", "apply", "interview", "timing", "timings", "hours", "saturday", "sunday", "open", "service", "services", "social", "instagram", "insta", "facebook", "fb", "linkedin", "twitter", "youtube", "pinterest", "profile", "profiles"),
     )
     is_followup = (not has_topic) and bool(
         re.search(r"\b(he|his|him|she|her|they|their|it|its|that|this|those|them|uska|uski|unke|iska|iski)\b", current_query.lower())
@@ -1656,17 +1656,30 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             return [{"role": "system", "content": out_of_scope_sys}, {"role": "user", "content": current_query}], []
 
         asks_payment = has_any_word(search_query, ("payment", "upfront", "advance", "milestone", "pricing", "cost", "terms"))
+        asks_price_quote = has_any_word(search_query, ("price", "pricing", "cost", "quote", "quotation", "estimate", "budget", "charges", "fees", "rate", "rates"))
+        asks_hr_name = asks_hr and has_any_word(search_query, ("name", "who", "naam"))
+        offices_list = [str(o.get("short_label", "")) for o in facts.get("offices", []) if isinstance(o, dict)]
         payment_summary = (
             " | Payment Terms: No 100% upfront; milestone-based payments (initial deposit + phase deliverables)"
             if asks_payment else ""
         )
+        price_summary = (
+            f" | Pricing & Quote: Cost depends on requirements, features & timeline; for an exact price, advise calling Sales ({sales_phone}) or Head Office ({head_phone})"
+            if asks_price_quote else ""
+        )
+        hr_name_summary = (
+            f" | HR Name: Individual HR name is not listed in public records; share HR Email ({hr_email}) & HR Phone ({hr_phone})"
+            if asks_hr_name else ""
+        )
         core_facts = (
             f"Company: {company_name} | "
             f"Founder & CEO (human, NOT the AI): {ceo.get('name', 'Vishal Shah')} | "
-            "Offices: " + ", ".join(str(o.get("short_label", "")) for o in facts.get("offices", []) if isinstance(o, dict)) + " | "
+            f"Total Branches/Offices: {len(offices_list)} ({', '.join(offices_list)}) | "
             + (f"Office Timings: {office_timings} | " if office_timings else "")
             + f"Email: {official_email} | Sales: {sales_phone} | Head Office: {head_phone} | HR: {hr_email} / {hr_phone}"
             + payment_summary
+            + price_summary
+            + hr_name_summary
         )
         hr_note = (
             f"IMPORTANT: The user is asking about joining/jobs/HR — ALWAYS include HR Email ({hr_email}) and HR Phone ({hr_phone}) in your reply. "
@@ -1688,8 +1701,9 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             (
                 "opti", "matrix", "optimatrix", "website", "app", "software", "project", "projects",
                 "service", "services", "company", "business", "develop", "build", "you", "your",
-                "me", "my", "i", "contact", "office", "ceo", "founder", "team", "hr", "job",
-                "career", "payment", "price", "cost", "quotation", "social",
+                "me", "my", "i", "contact", "office", "offices", "branch", "branches", "ceo", "founder",
+                "team", "hr", "job", "career", "payment", "price", "pricing", "cost", "quote", "quotation",
+                "social", "timing", "timings", "hours", "saturday", "sunday", "open",
             ),
         )
         if not in_company_scope:
@@ -1911,11 +1925,12 @@ class RagHandler(BaseHTTPRequestHandler):
             self._log_request(request_id, "unavailable_fact", [], start_time, None)
             return
 
-        support_text = try_fast_support_response(messages)
-        if support_text is not None:
-            self._send_fast_response(support_text, model_name, stream)
-            self._log_request(request_id, "support", [], start_time, None)
-            return
+        if ENABLE_FAQ_FAST_PATH:
+            support_text = try_fast_support_response(messages)
+            if support_text is not None:
+                self._send_fast_response(support_text, model_name, stream)
+                self._log_request(request_id, "support", [], start_time, None)
+                return
 
         identity_text = try_fast_identity_response(messages)
         if identity_text is not None:
@@ -1955,19 +1970,13 @@ class RagHandler(BaseHTTPRequestHandler):
             self._log_request(request_id, "out_of_scope", [], start_time, None)
             return
 
-        faq_text = try_fast_faq_response(messages)
-        if faq_text is not None and (
-            ENABLE_FAQ_FAST_PATH
-            or has_any_word(
-                normalize_hinglish(str(messages[-1].get("content", "")) if messages else ""),
-                ("payment", "upfront", "milestone", "terms", "pricing", "cost", "price", "quote", "quotation", "budget", "vishal", "ceo", "founder", "owner", "location", "address", "office", "branch", "contact", "phone", "email", "hr", "interview", "timing", "timings", "hours", "saturday", "sunday"),
-            )
-        ):
-            self._send_fast_response(faq_text, model_name, stream)
-            self._log_request(request_id, "faq", [], start_time, None)
-            return
-
         if ENABLE_FAQ_FAST_PATH:
+            faq_text = try_fast_faq_response(messages)
+            if faq_text is not None:
+                self._send_fast_response(faq_text, model_name, stream)
+                self._log_request(request_id, "faq", [], start_time, None)
+                return
+
             owner_text = try_fast_owner_connect_response(messages)
             if owner_text is not None:
                 self._send_fast_response(owner_text, model_name, stream)
