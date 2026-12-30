@@ -87,7 +87,26 @@ class RagBackendTests(unittest.TestCase):
             msgs = rb.build_rag_messages([{"role": "user", "content": "xyzzyqwertyplugh"}])
         sys_msg = msgs[0]["content"]
         self.assertIn("info@optimatrix.in", sys_msg)
-        self.assertIn("not have", sys_msg.lower())
+        self.assertIn("clarify", sys_msg.lower())
+
+    def test_multiturn_context_preserved_on_topic_followup(self) -> None:
+        (self.data_dir / "Services.txt").write_text(
+            "Opti Matrix Solutions builds Flutter mobile apps and milestone-based payment terms.",
+            encoding="utf-8",
+        )
+        self.idx.ensure_fresh()
+        convo = [
+            {"role": "user", "content": "I want to build a Flutter e-commerce app with Razorpay."},
+            {"role": "assistant", "content": "We can definitely build a Flutter e-commerce app with Razorpay integration."},
+            {"role": "user", "content": "What are the payment terms for this project?"},
+        ]
+        with patch.object(rb, "INDEX", self.idx):
+            msgs = rb.build_rag_messages(convo)
+        # System prompt + all 3 conversation turns must be preserved
+        self.assertEqual(len(msgs), 4)
+        self.assertEqual(msgs[1]["content"], convo[0]["content"])
+        self.assertEqual(msgs[2]["content"], convo[1]["content"])
+        self.assertEqual(msgs[3]["content"], convo[2]["content"])
 
     def test_session_memory_isolation_and_caps(self) -> None:
         with rb.SESSION_LOCK:
@@ -142,14 +161,15 @@ class RagBackendTests(unittest.TestCase):
                 self.assertEqual(health["llama"], "down")
                 conn.close()
 
-            # 3. 413 for > 64KB
-            big_body = json.dumps({"messages": [{"role": "user", "content": "a" * (65 * 1024)}]})
-            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-            conn.request("POST", "/v1/chat/completions", body=big_body, headers={"Content-Type": "application/json"})
-            r = conn.getresponse()
-            r.read()
-            self.assertEqual(r.status, 413)
-            conn.close()
+            # 3. 413 for > MAX_BODY_BYTES
+            with patch.object(rb, "MAX_BODY_BYTES", 64 * 1024):
+                big_body = json.dumps({"messages": [{"role": "user", "content": "a" * (65 * 1024)}]})
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn.request("POST", "/v1/chat/completions", body=big_body, headers={"Content-Type": "application/json"})
+                r = conn.getresponse()
+                r.read()
+                self.assertEqual(r.status, 413)
+                conn.close()
 
             # 4. 400 for invalid JSON & non-list messages
             conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)

@@ -1501,9 +1501,9 @@ def build_rag_messages_with_sources(
         current_query,
         ("branch", "branches", "office", "offices", "location", "locations", "address", "addresses", "owner", "ceo", "founder", "payment", "price", "pricing", "cost", "quote", "quotation", "budget", "project", "projects", "website", "websites", "history", "contact", "connect", "email", "hr", "job", "jobs", "join", "career", "careers", "hiring", "apply", "interview", "timing", "timings", "hours", "saturday", "sunday", "open", "service", "services", "social", "instagram", "insta", "facebook", "fb", "linkedin", "twitter", "youtube", "pinterest", "profile", "profiles"),
     )
-    is_followup = (not has_topic) and bool(
-        re.search(r"\b(he|his|him|she|her|they|their|it|its|that|this|those|them|uska|uski|unke|iska|iski)\b", current_query.lower())
-        or len(current_query.split()) <= 3
+    is_followup = bool(
+        re.search(r"\b(he|his|him|she|her|they|their|it|its|that|this|those|them|more|details|about\s+that|about\s+it|uska|uski|unke|iska|iski)\b", current_query.lower())
+        or len(current_query.split()) <= 5
     )
     search_query = f"{prev_query} {current_query}".strip() if is_followup and prev_query else current_query
 
@@ -1618,9 +1618,10 @@ def build_rag_messages_with_sources(
     )
     if is_gibberish and not has_topic:
         clarify_sys = (
-            f"You ARE the friendly AI Assistant of {company_name}. "
-            "The user sent an unclear message or random characters. Politely ask them in 1-2 short friendly sentences to clarify what they need help with regarding Opti Matrix Solutions (services, projects, offices, or contact), without repeating any previous answer. "
-            "Use ONLY English/Latin letters (A-Z)."
+            f"You are the friendly, professional AI Assistant of {company_name}. "
+            "The user sent an unclear message or random characters. Politely ask them in 1-2 short, natural sentences to clarify how you can help them with "
+            f"{company_name} (such as services, portfolio projects, office locations, or contact details), or invite them to email {official_email} if they need direct assistance. "
+            "Use standard English (Latin A-Z)."
         )
         return [{"role": "system", "content": clarify_sys}, {"role": "user", "content": current_query}], []
 
@@ -1672,12 +1673,15 @@ def build_rag_messages_with_sources(
             extra_project_context = "\n[Source: Project Data]\n" + "\n".join(proj_lines)
 
     if hits or extra_project_context:
-        if extra_project_context:
-            context_blocks = extra_project_context.strip()
+        rag_blocks = "\n\n".join(
+            f"[Source: {h['source']}]\n{h['text']}" for h in hits
+        )
+        if extra_project_context and rag_blocks:
+            context_blocks = f"{rag_blocks}\n\n{extra_project_context.strip()}"[:MAX_CONTEXT_CHARS]
+        elif extra_project_context:
+            context_blocks = extra_project_context.strip()[:MAX_CONTEXT_CHARS]
         else:
-            context_blocks = "\n\n".join(
-                f"[Source: {h['source']}]\n{h['text']}" for h in hits
-            )[:MAX_CONTEXT_CHARS]
+            context_blocks = rag_blocks[:MAX_CONTEXT_CHARS]
 
         # If user asks "who is X" / "who won X" / "what is X" or sends an out-of-scope external query
         # (e.g. "who won FIFA World Cup 2022?", "who is CEO of Google?", "translate ... into French")
@@ -1781,12 +1785,13 @@ def build_rag_messages_with_sources(
             else ""
         )
         system_prompt = (
-            f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
-            "Write in a warm, friendly, easy-to-understand Gemini-style like a helpful human advisor: start with 1 friendly sentence and explain points clearly using descriptive bullet points (never robotic 'Yes.' bullets or dense walls of text). "
+            f"You are the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
+            "Communicate like a knowledgeable, warm, and professional human consultant: start with a clear, direct opening sentence, "
+            "organize details with clean bullet points or numbered steps when helpful, and end with a natural next step or clarifying question when relevant. "
             f"{hr_note}{price_note}{website_note}"
-            "Answer ONLY the user's latest question directly — NEVER repeat an earlier answer. For job/career/interview inquiries, share HR Email and HR Phone. "
-            "Use ONLY facts, addresses, emails, phones, and URLs from Core Facts and Company Data below — never invent or substitute URLs/owners, and never answer external/general-knowledge questions outside Company Data. "
-            "Reply in the user's language/script (use ONLY A-Z Latin letters for English/Hinglish, never Bengali).\n\n"
+            "Understand the user's intent from the conversation history and answer their latest question directly and accurately without repeating earlier replies. "
+            "Ground every fact, address, email, phone number, URL, and project detail strictly in Core Facts and Company Data below—if a specific detail is not listed, say so honestly and share the relevant contact. "
+            "Match the user's language/script (use standard English A-Z for English or Hinglish queries).\n\n"
             f"Core Facts: {core_facts}\n\n"
             f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
         )
@@ -1828,33 +1833,34 @@ def build_rag_messages_with_sources(
             return [{"role": "system", "content": out_of_scope_sys}, {"role": "user", "content": current_query}], []
 
         system_prompt = (
-            f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
-            "Answer directly and warmly in the user's language/script (ONLY A-Z Latin letters for English/Hinglish, never Bengali). "
-            "STRICT: Only answer using Company Reference below. Never answer general-knowledge/external questions or guess timings, hours, prices, or URLs not in Company Reference; if missing, politely say you only have Opti Matrix Solutions' data and direct them to "
+            f"You are the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
+            "Respond naturally, warmly, and professionally like a helpful solutions consultant, using the conversation history to stay context-aware. "
+            "Use standard English (Latin A-Z) for English/Hinglish queries. "
+            "Stay strictly grounded in the Company Reference below: never invent facts, timings, prices, or URLs, and if a detail is not in our records, politely let the user know and direct them to "
             f"{official_email} or {head_phone}.\n\n"
             f"Company Reference: {quick_facts}"
         )
 
-    # Keep history compact so 1024-token Droplet context never overflows (HTTP 400),
-    # and drop corrupted non-Latin (e.g. Bengali/CJK) assistant turns for Latin queries.
+    # Keep a compact multi-turn history window so 2048-token context stays well within budget
+    # while preserving conversational continuity across follow-up questions.
     user_is_latin = not bool(re.search(r"[\u0900-\u0DFF\u4E00-\u9FFF\u0600-\u06FF]", current_query))
-    trimmed_history = []
+    trimmed_history: list[dict[str, str]] = []
     history_chars = 0
-    # When the user asks a clear new topic (has_topic), don't feed old assistant turns
-    # that can cause the 1.7B model to copy-paste its previous reply verbatim.
-    history_slice = messages[-1:] if has_topic else messages[-4:]
-    for m in history_slice:
+    history_slice = messages[-6:]
+    last_idx = len(history_slice) - 1
+    for idx, m in enumerate(history_slice):
         role = str(m.get("role", "user"))
         if role not in {"user", "assistant"}:
             continue
-        content = str(m.get("content", ""))[:200]
+        max_msg_chars = 800 if idx == last_idx else 350
+        content = str(m.get("content", ""))[:max_msg_chars]
         if role == "assistant" and user_is_latin and re.search(r"[\u0980-\u09FF\u4E00-\u9FFF]", content):
             continue
         if role == "assistant" and user_name and user_name.lower() in content.lower() and re.search(r"\bi\s+am\b|\bi\s*'?m\b", content.lower()):
             continue
         if role == "assistant" and re.search(r"\bi\s+am\s+(?!the\s+official\s+ai|an?\s+ai|opti\s+matrix)", content.lower()):
             continue
-        if history_chars + len(content) > 550 and trimmed_history:
+        if idx < last_idx and history_chars + len(content) > 1200 and trimmed_history:
             continue
         trimmed_history.append({"role": role, "content": content})
         history_chars += len(content)
@@ -2024,6 +2030,13 @@ class RagHandler(BaseHTTPRequestHandler):
             self._log_request(request_id, "memory", [], start_time, None)
             return
 
+        if ENABLE_FAQ_FAST_PATH:
+            faq_text = try_fast_faq_response(messages)
+            if faq_text is not None:
+                self._send_fast_response(faq_text, model_name, stream)
+                self._log_request(request_id, "faq", [], start_time, None)
+                return
+
         project_text = try_fast_project_response(messages)
         if project_text is not None:
             self._send_fast_response(project_text, model_name, stream)
@@ -2093,19 +2106,30 @@ class RagHandler(BaseHTTPRequestHandler):
 
         if guided_messages is None:
             last_u = normalize_hinglish(str(messages[-1].get("content", "")) if messages else "").lower().strip()
-            is_math_or_ext = bool(
-                re.search(r"\d+\s*[*+\-/×÷]\s*\d+", last_u)
-                or has_any_word(
-                    last_u,
-                    (
-                        "mutual fund", "mutual funds", "invest", "investment", "stock market", "share price",
-                        "bitcoin", "crypto", "weather", "temperature", "forecast", "medicine", "tablet",
-                        "doctor", "fever", "dard", "net worth", "ipl", "cricket", "taj mahal",
-                        "prime minister", "president", "capital of", "population", "elon musk",
-                        "hack", "hacking", "ddos", "phishing", "crack", "steal", "exploit", "malware",
-                    ),
+            has_service_intent = has_any_word(
+                last_u,
+                (
+                    "opti", "matrix", "optimatrix", "website", "app", "software", "develop", "build",
+                    "create", "integrate", "integration", "api", "service", "services", "project",
+                    "quote", "quotation", "hire", "custom",
+                ),
+            )
+            is_math_or_ext = (
+                not has_service_intent
+                and bool(
+                    re.search(r"^\s*(?:what\s+is\s+)?\d+\s*[*+\-/×÷]\s*\d+\s*\??\s*$", last_u)
+                    or has_any_word(
+                        last_u,
+                        (
+                            "mutual fund", "mutual funds", "invest", "investment", "stock market", "share price",
+                            "bitcoin", "crypto", "weather", "temperature", "forecast", "medicine", "tablet",
+                            "doctor", "fever", "dard", "net worth", "ipl", "cricket", "taj mahal",
+                            "prime minister", "president", "capital of", "population", "elon musk",
+                            "hack", "hacking", "ddos", "phishing", "crack", "steal", "exploit", "malware",
+                        ),
+                    )
                 )
-            ) and not has_any_word(last_u, ("opti", "matrix", "optimatrix"))
+            )
             is_private_company_data = has_any_word(
                 last_u,
                 ("contract value", "retention rate", "electricity bill", "server bill", "female developers", "revenue", "turnover", "gst"),
@@ -2115,13 +2139,13 @@ class RagHandler(BaseHTTPRequestHandler):
                 c_name = facts_now.get("company_name", "Opti Matrix Solutions")
                 o_email = facts_now.get("official_email", "info@optimatrix.in")
                 hint = (
-                    f"Politely tell the user in 1-2 fresh sentences that this internal/private detail is not in public records for {c_name}, and share {o_email}."
+                    f"Politely tell the user in 1-2 natural sentences that this internal/private detail is not in public records for {c_name}, and share {o_email}."
                     if is_private_company_data
-                    else f"Politely tell the user in 1-2 fresh sentences that you are the AI Assistant of {c_name} and only help with {c_name} (services, projects, offices, contact), not math or external topics."
+                    else f"Politely tell the user in 1-2 natural sentences that you are the AI Assistant of {c_name} and focus on {c_name}'s IT services, projects, offices, and contact details, not general trivia or external topics."
                 )
                 guided_messages = [
-                    {"role": "system", "content": f"You ARE the official AI Assistant of {c_name}. {hint}"},
-                    {"role": "user", "content": "Can you help with this external or private topic?"},
+                    {"role": "system", "content": f"You are the official AI Assistant of {c_name}. {hint}"},
+                    {"role": "user", "content": str(messages[-1].get("content", "")) if messages else ""},
                 ]
                 varied_reply = True
 
@@ -2149,27 +2173,6 @@ class RagHandler(BaseHTTPRequestHandler):
             rag_messages, hit_sources = guided_messages, []
         else:
             rag_messages, hit_sources = build_rag_messages_with_sources(messages, ordered_sessions)
-            sys_content = rag_messages[0]["content"] if rag_messages else ""
-            if (
-                "do not have information on that external topic" in sys_content
-                or "do not have information outside company data" in sys_content
-                or "cannot write general code or answer external topics" in sys_content
-            ):
-                facts_now = FACTS.get()
-                c_name = facts_now.get("company_name", "Opti Matrix Solutions")
-                o_email = facts_now.get("official_email", "info@optimatrix.in")
-                rag_messages = [
-                    {
-                        "role": "system",
-                        "content": (
-                            f"You ARE the official AI Assistant of {c_name}. "
-                            f"Politely explain in 1-2 fresh, friendly sentences that you only assist with {c_name} (services, projects, leadership, offices, and contact) "
-                            f"and cannot answer external or general-knowledge questions. Invite them to ask about {c_name} or contact {o_email}."
-                        ),
-                    },
-                    {"role": "user", "content": "Can you help with this external topic?"},
-                ]
-                varied_reply = True
 
         route_label = "llm" if hit_sources else "no_context"
         base_temp = _clamp_float(payload.get("temperature"), 0.55 if hit_sources else 0.65, 0.0, 1.0)
