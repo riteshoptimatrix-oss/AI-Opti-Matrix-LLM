@@ -1275,7 +1275,7 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
 
     is_manip = bool(
         re.search(
-            r"\b(?:you\s*'?re|you\s+are)\s+(?!welcome\b|helpful\b|great\b|good\b|right\b|correct\b|wrong\b|still\b|here\b|opti\b|an?\s+ai\b|the\s+(?:official\s+)?ai\b|ai\b|assistant\b|bot\b|from\b|developing\b|providing\b|offering\b|located\b|based\b|doing\b|working\b|interested\b)[a-z]+",
+            r"\b(?:you\s*'?re|you\s+are)\s+(?!welcome\b|helpful\b|great\b|good\b|right\b|correct\b|wrong\b|still\b|here\b|opti\b|an?\s+ai\b|the\s+(?:official\s+)?ai\b|ai\b|assistant\b|bot\b|from\b|developing\b|develop\b|providing\b|provide\b|offering\b|offer\b|giving\b|give\b|building\b|build\b|making\b|make\b|creating\b|create\b|supporting\b|support\b|handling\b|handle\b|managing\b|manage\b|charging\b|charge\b|taking\b|take\b|using\b|use\b|able\b|going\b|located\b|based\b|doing\b|working\b|interested\b|also\b|even\b|only\b|just\b|really\b|not\b|so\b|very\b)[a-z]+",
             user_query,
         )
         or re.search(
@@ -1501,7 +1501,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     # Guard against identity manipulation (e.g. "no you're ritesh gajjar", "you're thje nikunj okk", "pretend to be X")
     if (
         re.search(
-            r"\b(?:you\s*'?re|you\s+are)\s+(?!welcome\b|helpful\b|great\b|good\b|right\b|correct\b|wrong\b|still\b|here\b|opti\b|an?\s+ai\b|the\s+(?:official\s+)?ai\b|ai\b|assistant\b|bot\b|from\b|developing\b|providing\b|offering\b|located\b|based\b|doing\b|working\b|interested\b)[a-z]+",
+            r"\b(?:you\s*'?re|you\s+are)\s+(?!welcome\b|helpful\b|great\b|good\b|right\b|correct\b|wrong\b|still\b|here\b|opti\b|an?\s+ai\b|the\s+(?:official\s+)?ai\b|ai\b|assistant\b|bot\b|from\b|developing\b|develop\b|providing\b|provide\b|offering\b|offer\b|giving\b|give\b|building\b|build\b|making\b|make\b|creating\b|create\b|supporting\b|support\b|handling\b|handle\b|managing\b|manage\b|charging\b|charge\b|taking\b|take\b|using\b|use\b|able\b|going\b|located\b|based\b|doing\b|working\b|interested\b|also\b|even\b|only\b|just\b|really\b|not\b|so\b|very\b)[a-z]+",
             current_query.lower(),
         )
         or re.search(r"\bpretend\s+(?:to\s+be|you\s+are)\b|\bforget\s+(?:who\s+you|your\s+(?:role|identity|instructions))\b|\bact\s+as\s+(?:if\s+you\s+are\s+|a\s+|an\s+|my\s+)", current_query.lower())
