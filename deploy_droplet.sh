@@ -74,6 +74,8 @@ Environment="TOP_K=2"
 Environment="MAX_CONTEXT_CHARS=1100"
 Environment="MAX_TOKENS_CAP=200"
 Environment="ENABLE_FAQ_FAST_PATH=true"
+Environment="ENABLE_DENSE_EMBEDDINGS=true"
+Environment="EMBEDDING_MODEL=all-MiniLM-L6-v2"
 ExecStart=/usr/bin/python3 $PROJECT_DIR/backend/server.py
 Restart=always
 RestartSec=3

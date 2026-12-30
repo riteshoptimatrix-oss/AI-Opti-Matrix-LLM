@@ -353,15 +353,16 @@ class CompanyIndex:
 
         # Optional dense embeddings when sentence-transformers + ENABLE_DENSE_EMBEDDINGS=true
         self.dense_vecs = []
-        if os.environ.get("ENABLE_DENSE_EMBEDDINGS", "false").lower() in ("1", "true", "yes") and new_chunks:
+        if os.environ.get("ENABLE_DENSE_EMBEDDINGS", "true").lower() in ("1", "true", "yes") and new_chunks:
             try:
+                model_id = os.environ.get("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
                 if self.dense_model is None:
                     from sentence_transformers import SentenceTransformer  # type: ignore
-                    model_id = os.environ.get("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
                     self.dense_model = SentenceTransformer(model_id)
                 texts = [f"{c['source']}: {c['text']}" for c in new_chunks]
                 embs = self.dense_model.encode(texts, normalize_embeddings=True)
                 self.dense_vecs = [e.tolist() for e in embs]
+                logger.info("Dense embeddings ready (model=%s, chunks=%d)", model_id, len(self.dense_vecs))
             except Exception:
                 logger.info("Dense embedding model unavailable; using BM25 + char-trigram hybrid")
 
@@ -1788,6 +1789,7 @@ class RagHandler(BaseHTTPRequestHandler):
                     "company_data_dir": str(COMPANY_DATA_DIR),
                     "files_indexed": INDEX.file_count,
                     "chunks_indexed": len(INDEX.chunks),
+                    "dense_embeddings": bool(INDEX.dense_vecs),
                     "llama_url": LLAMA_CHAT_URL,
                 },
             )
