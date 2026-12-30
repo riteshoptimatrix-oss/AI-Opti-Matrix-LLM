@@ -945,7 +945,16 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
             f"- 🔗 **LinkedIn:** [View LinkedIn Profile]({ceo.get('linkedin_url')})"
         )
 
-    # 3. Payment Terms
+    # 3. Pricing / Quote & Payment Terms
+    asks_price_quote = has_any_word(user_query, ("pricing", "cost", "quote", "quotation", "estimate", "budget", "charges", "fees"))
+    if asks_price_quote:
+        sections.append(
+            f"💰 **{company_name} — Pricing & Custom Quote**\n\n"
+            "- Project cost depends on your specific requirements, features, design complexity, and timeline — we share a clear fixed-price proposal after a quick discussion.\n"
+            f"- 💼 **Sales / Free Quote:** {sales_phone}\n"
+            f"- 📧 **Email:** {official_email}"
+        )
+
     payment_terms = facts.get("payment_terms", [])
     if payment_terms and has_any_word(user_query, ("payment", "upfront", "advance", "milestone", "pricing", "cost")):
         bullets = "\n".join(f"- {line}" for line in payment_terms)
