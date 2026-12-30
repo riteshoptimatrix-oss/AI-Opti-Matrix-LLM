@@ -779,7 +779,7 @@ def try_fast_project_response(messages: list[dict[str, Any]]) -> str | None:
     # Do not hijack location/contact/process/hiring/official-website questions as project lists
     # Note: allow "how many" (e.g. "kitne project banaye hai"), only skip "how" when not "how many"
     is_how_many = "how many" in user_query
-    if has_any_word(user_query, ("where", "location", "address", "office", "contact", "develop", "build", "price", "cost", "payment", "official")) or (
+    if has_any_word(user_query, ("where", "location", "address", "office", "contact", "develop", "build", "price", "cost", "payment", "official", "crash", "crashing", "bug", "bugs", "error", "errors", "fix", "issue", "issues", "problem", "broken", "repair", "support")) or (
         has_any_word(user_query, ("how",)) and not is_how_many
     ):
         return None
@@ -1688,7 +1688,7 @@ class RagHandler(BaseHTTPRequestHandler):
             ENABLE_FAQ_FAST_PATH
             or has_any_word(
                 normalize_hinglish(str(messages[-1].get("content", "")) if messages else ""),
-                ("payment", "upfront", "milestone", "terms", "vishal", "ceo", "founder", "owner"),
+                ("payment", "upfront", "milestone", "terms", "vishal", "ceo", "founder", "owner", "location", "address", "office", "branch", "contact", "phone", "email", "hr", "interview"),
             )
         ):
             self._send_fast_response(faq_text, model_name, stream)
