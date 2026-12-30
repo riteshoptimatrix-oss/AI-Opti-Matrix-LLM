@@ -50,7 +50,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=$PROJECT_DIR
-ExecStart=$PROJECT_DIR/llama-server -m $MODEL_FILE -c 1024 -np 1 -t $(nproc) --port 1510
+ExecStart=$PROJECT_DIR/llama-server -m $MODEL_FILE -c 2048 -np 1 -t $(nproc) --port 1510
 Nice=10
 Restart=always
 RestartSec=5
@@ -70,10 +70,12 @@ Type=simple
 WorkingDirectory=$PROJECT_DIR
 Environment="LLAMA_CHAT_URL=http://127.0.0.1:1510/v1/chat/completions"
 Environment="RAG_PORT=2004"
-Environment="TOP_K=2"
-Environment="MAX_CONTEXT_CHARS=1100"
-Environment="MAX_TOKENS_CAP=200"
+Environment="TOP_K=3"
+Environment="MAX_CONTEXT_CHARS=1800"
+Environment="MAX_TOKENS_CAP=400"
 Environment="ENABLE_FAQ_FAST_PATH=false"
+Environment="ENABLE_PROJECT_FAST_PATH=false"
+Environment="ENABLE_MEMORY_FAST_PATH=false"
 Environment="ENABLE_DENSE_EMBEDDINGS=true"
 Environment="EMBEDDING_MODEL=all-MiniLM-L6-v2"
 ExecStart=/usr/bin/python3 $PROJECT_DIR/backend/server.py

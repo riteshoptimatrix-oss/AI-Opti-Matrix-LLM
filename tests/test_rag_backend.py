@@ -110,10 +110,28 @@ class RagBackendTests(unittest.TestCase):
 
     def test_identity_handles_bot_name_typos(self) -> None:
         for q in ("what is you name", "what is your name", "whats ur name", "who r u"):
-            reply = rb.try_fast_identity_response([{"role": "user", "content": q}])
-            self.assertIsNotNone(reply, f"Expected identity reply for {q!r}")
-            self.assertIn("Opti Matrix AI", reply)
-            self.assertNotIn("Vishal Shah", reply)
+            msgs = rb.build_identity_or_smalltalk_messages([{"role": "user", "content": q}])
+            self.assertIsNotNone(msgs, f"Expected identity prompt for {q!r}")
+            self.assertIn("Opti Matrix AI", msgs[0]["content"])
+            self.assertNotIn("Vishal Shah", msgs[0]["content"])
+
+    def test_user_name_not_leaked_across_sessions_and_prompts_stay_clean(self) -> None:
+        old_sessions = [{"id": "old1", "title": "Old", "updated": 1, "messages": [{"role": "user", "content": "I am Nikhil"}]}]
+        self.assertEqual(rb._extract_user_name([{"role": "user", "content": "What is my name"}], old_sessions), "")
+
+        unknown_msgs = rb.build_identity_or_smalltalk_messages([{"role": "user", "content": "who am i?"}])
+        self.assertIsNotNone(unknown_msgs)
+        self.assertEqual(unknown_msgs[1]["content"], "who am i?")
+        self.assertIn("unknown", unknown_msgs[0]["content"].lower())
+
+        known_msgs = rb.build_identity_or_smalltalk_messages([
+            {"role": "user", "content": "I am Ritesh"},
+            {"role": "assistant", "content": "Nice to meet you, Ritesh!"},
+            {"role": "user", "content": "what is my name"},
+        ])
+        self.assertIsNotNone(known_msgs)
+        self.assertEqual(known_msgs[1]["content"], "what is my name")
+        self.assertIn("Ritesh", known_msgs[0]["content"])
 
     def test_session_memory_isolation_and_caps(self) -> None:
         with rb.SESSION_LOCK:
