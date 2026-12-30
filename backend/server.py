@@ -1686,10 +1686,11 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
                 )
             )
         )
+        conversational_fillers = {"hmm", "hmmm", "ok", "okay", "achha", "accha", "theek", "thik", "hai", "sure", "nice", "cool", "great", "wow", "really", "thanks", "thank", "yes", "yeah", "yep", "no", "nope", "nah", "more", "tell", "explain", "batao", "samjha", "good", "fine", "alright", "please", "sorry"}
         bare_words = [
             w for w in tokenize(search_query)
-            if len(w) >= 3 and w not in stop_check
-        ] if (not has_topic and not in_company_scope_here) else []
+            if len(w) >= 3 and w not in stop_check and w not in conversational_fillers
+        ] if (not has_topic and not in_company_scope_here and len(search_query.split()) <= 3) else []
         check_words = (
             [w for w in who_m.group(1).strip().split() if len(w) >= 3 and w not in stop_check]
             if who_m else bare_words
@@ -1775,7 +1776,13 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
                 "stripe", "zoho", "hubspot", "salesforce", "tally", "admin panel", "cms",
             ),
         )
-        if not in_company_scope:
+        is_explicit_external = bool(
+            re.match(r"^\s*(?:who|what)\s+(?:is|was|are|won|created|built|invented|wrote|discovered)\s+", search_query.lower())
+            or re.search(r"\btranslate\b.*\binto\b|\bdistance\s+between\b|\bshould\s+i\s+buy\b", search_query.lower())
+            or re.search(r"\b(?:ceo|founder|owner)\s+(?:of|at|for)\s+(?!opti\s*matrix\b|optimatrix\b)[a-z]+", search_query.lower())
+            or (len(search_query.split()) <= 3 and not has_any_word(search_query, ("hmm", "ok", "okay", "achha", "theek", "sure", "nice", "cool", "great", "wow", "really", "thanks", "yes", "no", "more", "batao", "good", "fine", "alright")))
+        )
+        if not in_company_scope and is_explicit_external:
             out_of_scope_sys = (
                 f"You ARE the official AI Assistant of {company_name}. "
                 f"Politely tell the user in 1-2 short sentences that you can only answer questions about {company_name} (services, projects, leadership, offices, and contact) and do not have information outside company data, and invite them to ask about {company_name} or contact {official_email}. "
