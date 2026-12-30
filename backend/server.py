@@ -779,8 +779,11 @@ def try_fast_project_response(messages: list[dict[str, Any]]) -> str | None:
     # Do not hijack location/contact/process/hiring/official-website questions as project lists
     # Note: allow "how many" (e.g. "kitne project banaye hai"), only skip "how" when not "how many"
     is_how_many = "how many" in user_query
-    if has_any_word(user_query, ("where", "location", "address", "office", "contact", "develop", "build", "price", "cost", "payment", "official", "crash", "crashing", "bug", "bugs", "error", "errors", "fix", "issue", "issues", "problem", "broken", "repair", "support")) or (
+    if has_any_word(user_query, ("where", "location", "address", "office", "contact", "develop", "build", "price", "cost", "payment", "official", "crash", "crashing", "bug", "bugs", "error", "errors", "fix", "issue", "issues", "problem", "broken", "repair", "support", "blockchain", "ai", "ml", "react", "flutter", "shopify", "laravel", "python", "java", "node", "angular")) or (
         has_any_word(user_query, ("how",)) and not is_how_many
+    ) or (
+        has_any_word(user_query, ("do you", "can you"))
+        and not has_any_word(user_query, ("all", "list", "show", "portfolio", "eportfolio", "link", "links"))
     ):
         return None
 
@@ -888,8 +891,11 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
 
     sections: list[str] = []
 
-    # 1. Contact & Office Locations (only on explicit contact/location/address queries, not casual mentions like "ahmedabad me aata hu kal")
-    asks_contact_or_location = has_any_word(
+    # 1. Contact & Office Locations (only on explicit contact/location/address queries, not casual mentions or team-size/employee queries)
+    asks_team_size = has_any_word(user_query, ("employee", "employees", "team", "staff", "members", "headcount")) and not has_any_word(
+        user_query, ("address", "addresses", "location", "locations", "contact", "phone", "number", "email")
+    )
+    asks_contact_or_location = (not asks_team_size) and has_any_word(
         user_query,
         ("location", "locations", "address", "addresses", "office", "offices", "branch", "branches", "contact", "phone", "number", "email", "hr", "join", "job"),
     )
