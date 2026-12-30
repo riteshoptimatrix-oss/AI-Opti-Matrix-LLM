@@ -364,73 +364,6 @@
             overflow: hidden;
         }
 
-        /* Lightweight 60fps canvas + GPU ambient glow */
-        #bgCanvas {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 0;
-        }
-
-        .ambient-glow {
-            position: absolute;
-            inset: 0;
-            overflow: hidden;
-            pointer-events: none;
-            z-index: 0;
-        }
-
-        .ambient-orb {
-            position: absolute;
-            border-radius: 50%;
-            opacity: .34;
-            will-change: transform;
-        }
-
-        :root[data-theme="dark"] .ambient-orb {
-            opacity: .22;
-        }
-
-        .ambient-orb.orb-1 {
-            width: 480px;
-            height: 480px;
-            top: -150px;
-            right: -110px;
-            background: radial-gradient(circle, rgba(200, 35, 51, .34) 0%, rgba(219, 39, 119, .14) 45%, transparent 72%);
-            animation: orbFloat1 11s ease-in-out infinite alternate;
-        }
-
-        .ambient-orb.orb-2 {
-            width: 520px;
-            height: 520px;
-            bottom: -170px;
-            left: -130px;
-            background: radial-gradient(circle, rgba(14, 165, 233, .32) 0%, rgba(245, 158, 11, .14) 45%, transparent 72%);
-            animation: orbFloat2 13s ease-in-out infinite alternate;
-        }
-
-        @keyframes orbFloat1 {
-            from {
-                transform: translate3d(0, 0, 0) scale(1);
-            }
-
-            to {
-                transform: translate3d(-48px, 36px, 0) scale(1.10);
-            }
-        }
-
-        @keyframes orbFloat2 {
-            from {
-                transform: translate3d(0, 0, 0) scale(1);
-            }
-
-            to {
-                transform: translate3d(46px, -36px, 0) scale(1.09);
-            }
-        }
-
         .brand-bar {
             display: flex;
             align-items: center;
@@ -1365,11 +1298,6 @@
         </aside>
 
         <main class="main">
-            <div class="ambient-glow" aria-hidden="true">
-                <div class="ambient-orb orb-1"></div>
-                <div class="ambient-orb orb-2"></div>
-            </div>
-            <canvas id="bgCanvas" aria-hidden="true"></canvas>
             <header class="topbar">
                 <button class="icon-btn menu-toggle" id="openSidebar" aria-label="Open sidebar">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1978,118 +1906,7 @@
             updateSendState();
             input.focus();
 
-            // ---------- 60fps Interactive Petal & Constellation Canvas ----------
-            const canvas = document.getElementById("bgCanvas");
-            const ctx = canvas && canvas.getContext("2d");
             const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            if (canvas && ctx && !reduceMotion) {
-                const COLORS = [
-                    "rgba(14, 165, 233, 0.34)",   // Blue
-                    "rgba(245, 158, 11, 0.30)",   // Gold
-                    "rgba(163, 198, 44, 0.30)",   // Lime
-                    "rgba(219, 39, 119, 0.30)",   // Pink
-                    "rgba(200, 35, 51, 0.34)"     // Crimson
-                ];
-                let w = 0, h = 0, dpr = 1;
-                const particles = [];
-                const COUNT = 32;
-                const mouse = { x: -9999, y: -9999 };
-
-                function resize() {
-                    const rect = canvas.parentElement.getBoundingClientRect();
-                    dpr = Math.min(window.devicePixelRatio || 1, 2);
-                    w = rect.width;
-                    h = rect.height;
-                    canvas.width = w * dpr;
-                    canvas.height = h * dpr;
-                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                }
-
-                function makeParticle(randomY) {
-                    return {
-                        x: Math.random() * (w || 800),
-                        y: randomY ? Math.random() * (h || 600) : (h || 600) + 24,
-                        vx: (Math.random() - 0.5) * 0.42,
-                        vy: -(0.30 + Math.random() * 0.50),
-                        r: 5 + Math.random() * 9,
-                        rot: Math.random() * Math.PI * 2,
-                        vrot: (Math.random() - 0.5) * 0.018,
-                        color: COLORS[Math.floor(Math.random() * COLORS.length)]
-                    };
-                }
-
-                resize();
-                for (let i = 0; i < COUNT; i++) particles.push(makeParticle(true));
-                window.addEventListener("resize", resize, { passive: true });
-                canvas.parentElement.addEventListener("mousemove", (e) => {
-                    const rect = canvas.getBoundingClientRect();
-                    mouse.x = e.clientX - rect.left;
-                    mouse.y = e.clientY - rect.top;
-                }, { passive: true });
-                canvas.parentElement.addEventListener("mouseleave", () => {
-                    mouse.x = -9999;
-                    mouse.y = -9999;
-                }, { passive: true });
-
-                let rafId = 0;
-                function tick() {
-                    if (!document.hidden) {
-                        ctx.clearRect(0, 0, w, h);
-                        const isDark = document.documentElement.dataset.theme === "dark";
-                        const lineColor = isDark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.05)";
-
-                        for (let i = 0; i < particles.length; i++) {
-                            const p = particles[i];
-                            // Gentle mouse repulsion for interactive feel
-                            const dx = p.x - mouse.x;
-                            const dy = p.y - mouse.y;
-                            const dist2 = dx * dx + dy * dy;
-                            if (dist2 < 14400 && dist2 > 1) {
-                                const dist = Math.sqrt(dist2);
-                                const force = (120 - dist) / 120 * 0.65;
-                                p.x += (dx / dist) * force;
-                                p.y += (dy / dist) * force;
-                            }
-
-                            p.x += p.vx;
-                            p.y += p.vy;
-                            p.rot += p.vrot;
-                            if (p.y < -28 || p.x < -28 || p.x > w + 28) {
-                                particles[i] = makeParticle(false);
-                                continue;
-                            }
-
-                            // Subtle constellation connections
-                            for (let j = i + 1; j < particles.length; j++) {
-                                const q = particles[j];
-                                const cx = p.x - q.x;
-                                const cy = p.y - q.y;
-                                if (cx * cx + cy * cy < 11000) {
-                                    ctx.strokeStyle = lineColor;
-                                    ctx.lineWidth = 1;
-                                    ctx.beginPath();
-                                    ctx.moveTo(p.x, p.y);
-                                    ctx.lineTo(q.x, q.y);
-                                    ctx.stroke();
-                                }
-                            }
-
-                            ctx.save();
-                            ctx.translate(p.x, p.y);
-                            ctx.rotate(p.rot);
-                            ctx.fillStyle = p.color;
-                            ctx.beginPath();
-                            ctx.moveTo(0, -p.r);
-                            ctx.quadraticCurveTo(p.r * 0.9, 0, 0, p.r);
-                            ctx.quadraticCurveTo(-p.r * 0.9, 0, 0, -p.r);
-                            ctx.fill();
-                            ctx.restore();
-                        }
-                    }
-                    rafId = requestAnimationFrame(tick);
-                }
-                rafId = requestAnimationFrame(tick);
-            }
 
             // ---------- Animated Tab Favicon (6 FPS, transparent, crisp petals) ----------
             const faviconEl = document.getElementById("favicon");
