@@ -1318,7 +1318,9 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
         name_part = f", {u_name}" if u_name else ""
 
         tz_mins = int(os.environ.get("TIMEZONE_OFFSET_MINUTES", "330"))
-        local_hour = datetime.now(timezone(timedelta(minutes=tz_mins))).hour
+        local_dt = datetime.now(timezone(timedelta(minutes=tz_mins)))
+        local_hour = local_dt.hour
+        time_str = local_dt.strftime("%I:%M %p").lstrip("0")
         if 5 <= local_hour < 12:
             time_greet, period = "Good morning", "morning"
         elif 12 <= local_hour < 17:
@@ -1327,6 +1329,17 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
             time_greet, period = "Good evening", "evening"
         else:
             time_greet, period = "Hello", "night"
+
+        time_q = re.search(r"\b(?:is\s+it|it\s+is|abhi)\s+(morning|afternoon|evening|night|raat|subah|shaam)\b", user_query)
+        if time_q:
+            asked_raw = time_q.group(1)
+            asked_map = {"subah": "morning", "shaam": "evening", "raat": "night"}
+            asked_period = asked_map.get(asked_raw, asked_raw)
+            if asked_period == period:
+                return f"Yes, it is **{period}** right now ({time_str} IST). How can I help you with **{company_name}**? 😊"
+            return f"No, it's actually **{period}** right now ({time_str} IST)! How can I help you with **{company_name}**? 😊"
+        if re.search(r"\b(?:what(?:'s|\s+is)\s+the\s+time|what\s+time\s+is\s+it|current\s+time|time\s+kya\s+hua)\b", user_query):
+            return f"It is currently **{time_str} IST** ({period}). How can I help you with **{company_name}**? 😊"
 
         if re.search(r"^\s*(?:ok(?:ay)?[\s,]+)?(?:thank\s*you|thanks|thx|shukriya|dhanyawad)\b", user_query):
             return f"You're welcome{name_part}! Let me know anytime you need help with **{company_name}**. 😊"
