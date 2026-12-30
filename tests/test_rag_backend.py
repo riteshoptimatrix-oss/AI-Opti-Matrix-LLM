@@ -115,6 +115,11 @@ class RagBackendTests(unittest.TestCase):
             self.assertIn("Opti Matrix AI", msgs[0]["content"])
             self.assertNotIn("Vishal Shah", msgs[0]["content"])
 
+        for q in ("you vishal shah ?", "are you vishal shah?", "are you the ceo?"):
+            msgs = rb.build_identity_or_smalltalk_messages([{"role": "user", "content": q}])
+            self.assertIsNotNone(msgs, f"Expected CEO clarification prompt for {q!r}")
+            self.assertIn("No, I am Opti Matrix AI", msgs[0]["content"])
+
     def test_user_name_not_leaked_across_sessions_and_prompts_stay_clean(self) -> None:
         old_sessions = [{"id": "old1", "title": "Old", "updated": 1, "messages": [{"role": "user", "content": "I am Nikhil"}]}]
         self.assertEqual(rb._extract_user_name([{"role": "user", "content": "What is my name"}], old_sessions), "")

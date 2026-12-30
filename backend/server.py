@@ -1568,6 +1568,26 @@ def build_identity_or_smalltalk_messages(messages: list[dict[str, Any]]) -> list
             )
         return [{"role": "system", "content": sys_msg}, {"role": "user", "content": raw_last}]
 
+    # 2b. Asking if the bot itself IS Vishal Shah / the CEO / a human
+    asks_bot_is_ceo_or_vishal = (
+        has_any_word(user_query, ("you", "u", "your", "ur", "tu", "tum", "aap"))
+        and has_any_word(user_query, ("vishal", "shah", "ceo", "founder", "owner", "boss", "human", "person"))
+        and not has_any_word(user_query, ("who", "how", "connect", "contact", "reach", "linkedin", "about", "know", "tell", "meet"))
+    )
+    if asks_bot_is_ceo_or_vishal:
+        return [
+            {
+                "role": "system",
+                "content": (
+                    f"The user asked if you are {ceo_name}, the CEO, or a human. "
+                    f"Reply politely and clearly in 1-2 short sentences, for example: "
+                    f"\"No, I am Opti Matrix AI, the official AI Assistant of {company_name}. "
+                    f"{ceo_name} is the Founder & CEO of {company_name}. How can I help you today?\""
+                ),
+            },
+            {"role": "user", "content": raw_last},
+        ]
+
     # 3. User asking who the bot is / bot's name / who built the bot
     asks_who_are_you = bool(
         re.search(
@@ -1927,9 +1947,11 @@ def build_rag_messages_with_sources(
             f" | HR Name: Individual HR name is not listed in public records; share HR Email ({hr_email}) & HR Phone ({hr_phone})"
             if asks_hr_name else ""
         )
+        asks_ceo_info = has_any_word(search_query, ("ceo", "founder", "owner", "leadership", "vishal", "shah", "who", "started", "founded", "history"))
         core_facts = (
-            f"Bot: Opti Matrix AI | Company: {company_name} | CEO: {ceo.get('name', 'Vishal Shah')} | "
-            f"Branches: {len(offices_list)} | Email: {hr_email if asks_hr else official_email}"
+            f"Bot: Opti Matrix AI | Company: {company_name}"
+            + (f" | Founder & CEO: {ceo.get('name', 'Vishal Shah')}" if asks_ceo_info else "")
+            + f" | Branches: {len(offices_list)} | Email: {hr_email if asks_hr else official_email}"
             + (f" | HR Phone: {hr_phone}" if asks_hr else "")
             + (f" | Timings: {office_timings}" if office_timings else "")
             + payment_summary
