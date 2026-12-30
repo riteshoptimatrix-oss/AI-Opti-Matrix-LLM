@@ -984,20 +984,13 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
     office_timings = facts.get("office_timings", "")
     asks_timings_days = has_any_word(user_query, ("timing", "timings", "hours", "saturday", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "open", "closed", "working"))
     if office_timings and asks_timings_days:
-        head_phone = facts.get("head_office_phone", "+91 81283 61116")
-        if has_any_word(user_query, ("saturday", "sunday")):
-            sections.append(
-                f"🕒 **{company_name}** official office hours are **{office_timings}** (closed on weekends).\n\n"
-                f"For appointments or urgent inquiries, please reach out:\n"
-                f"- 📧 **Email:** {official_email}\n"
-                f"- 📞 **Head Office (Ahmedabad):** {head_phone}"
-            )
-        else:
-            sections.append(
-                f"🕒 **{company_name} — Office Timings:** **{office_timings}**\n\n"
-                f"- 📧 **Email:** {official_email}\n"
-                f"- 📞 **Head Office (Ahmedabad):** {head_phone}"
-            )
+        head_phone = facts.get("head_office_phone", "")
+        lines = [
+            f"🕒 **{company_name} — Office Timings:** **{office_timings}**\n",
+            f"- 📧 **Email:** {official_email}" if official_email else "",
+            f"- 📞 **Head Office:** {head_phone}" if head_phone else "",
+        ]
+        sections.append("\n".join(line for line in lines if line))
 
     return "\n\n".join(sections) if sections else None
 
