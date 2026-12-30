@@ -714,6 +714,13 @@ TYPO_CORRECTION_VOCAB = (
 )
 
 
+NON_TYPO_WORDS = {
+    "contract", "contracts", "content", "contest", "context", "direct",
+    "format", "import", "report", "support", "create", "credit", "design",
+    "market", "custom", "client", "clients", "server", "public", "record",
+}
+
+
 def normalize_hinglish(text: str) -> str:
     """
     Normalize clearly Hinglish query tokens and common domain typos into English equivalents
@@ -726,7 +733,7 @@ def normalize_hinglish(text: str) -> str:
     def _fix_typo(match: re.Match[str]) -> str:
         word = match.group(0)
         low = word.lower()
-        if len(low) < 4 or low in STOPWORDS or low in TYPO_CORRECTION_VOCAB:
+        if len(low) < 4 or low in STOPWORDS or low in TYPO_CORRECTION_VOCAB or low in NON_TYPO_WORDS:
             return word
         close = difflib.get_close_matches(low, TYPO_CORRECTION_VOCAB, n=1, cutoff=0.78)
         return close[0] if close else word
@@ -1470,7 +1477,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     # ensure Company History.txt is included if available.
     asks_history_date = bool(
         re.search(r"\b(?:when|started|founded|20\d{2}|january|february|march|april|may|june|july|august|september|october|november|december)\b", search_query.lower())
-    )
+    ) and has_any_word(search_query, ("opti", "matrix", "optimatrix", "company", "branch", "office", "started", "founded", "history"))
     if asks_history_date and not any(h["source"] == "Company History.txt" for h in hits):
         hist_hits = [h for h in INDEX.search(f"company history {search_query}", top_k=4) if h["source"] == "Company History.txt"]
         if hist_hits:
@@ -1802,6 +1809,38 @@ class RagHandler(BaseHTTPRequestHandler):
         if identity_text is not None:
             self._send_fast_response(identity_text, model_name, stream)
             self._log_request(request_id, "identity", [], start_time, None)
+            return
+
+        # Deterministic out-of-scope & unavailable-internal-fact guard (prevents 1.7B hallucinations)
+        last_u = normalize_hinglish(str(messages[-1].get("content", "")) if messages else "").lower().strip()
+        is_math_or_ext = bool(
+            re.search(r"\d+\s*[*+\-/×÷]\s*\d+", last_u)
+            or has_any_word(
+                last_u,
+                (
+                    "mutual fund", "mutual funds", "invest", "investment", "stock market", "share price",
+                    "bitcoin", "crypto", "weather", "temperature", "forecast", "medicine", "tablet",
+                    "doctor", "fever", "dard", "net worth", "ipl", "cricket", "taj mahal",
+                    "prime minister", "president", "capital of", "population", "elon musk",
+                ),
+            )
+        ) and not has_any_word(last_u, ("opti", "matrix", "optimatrix"))
+        is_private_company_data = has_any_word(
+            last_u,
+            ("contract value", "retention rate", "electricity bill", "server bill", "female developers", "revenue", "turnover", "gst"),
+        )
+        if is_math_or_ext or is_private_company_data:
+            facts = FACTS.get()
+            company_name = facts.get("company_name", "Opti Matrix Solutions")
+            official_email = facts.get("official_email", "info@optimatrix.in")
+            msg = (
+                f"That internal/private detail is not available in my public records for **{company_name}**. "
+                f"For official inquiries, please contact **{official_email}**."
+                if is_private_company_data
+                else f"I am the official AI Assistant of **{company_name}**. I can only answer questions about **{company_name}** (services, projects, leadership, offices, and contact) and cannot answer general knowledge, math, or external topics."
+            )
+            self._send_fast_response(msg, model_name, stream)
+            self._log_request(request_id, "out_of_scope", [], start_time, None)
             return
 
         faq_text = try_fast_faq_response(messages)
