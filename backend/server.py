@@ -1422,17 +1422,26 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
             )
         return f"I don't know your name yet — feel free to introduce yourself or ask anything about **{company_name}**!"
 
-    asks_who_are_you = bool(re.search(r"\bwho\s+(?:are|is)\s+you\b|\bwhat\s+are\s+you\b|\bwhat(?:'s|\s+is)\s+your\s+name\b|\b(?:your|tumhara|aapka)\s+naam\b", user_query))
-    asks_who_dev = bool(re.search(r"\bwho\s+(?:developed|created|made|built|owns|trained)\s+you\b", user_query))
+    asks_who_are_you = bool(
+        re.search(
+            r"\bwho\s+(?:are|is|r)\s+(?:you|u)\b"
+            r"|\bwhat\s+(?:are|is)\s+(?:you|u)\b"
+            r"|\bwhat(?:'s|s|\s+is)?\s+(?:your|you|ur)\s+name\b"
+            r"|\btell\s+me\s+(?:your|you|ur)\s+name\b"
+            r"|\b(?:your|you|ur|tumhara|aapka)\s+naam\b",
+            user_query,
+        )
+    )
+    asks_who_dev = bool(re.search(r"\bwho\s+(?:developed|created|made|built|owns|trained)\s+(?:you|u)\b", user_query))
     if asks_who_are_you or asks_who_dev:
         if asks_who_dev:
             return (
-                f"I am the official AI Assistant of **{company_name}** (IT, Web & Mobile App Development), "
+                f"I am **Opti Matrix AI**, the official AI Assistant of **{company_name}** (IT, Web & Mobile App Development), "
                 f"developed by **{company_name}** (founded by **{ceo_name}**). "
                 "How can I help you with our services, projects, or contact details?"
             )
         return (
-            f"I am the official AI Assistant of **{company_name}** (IT, Web & Mobile App Development). "
+            f"I am **Opti Matrix AI**, the official AI Assistant of **{company_name}** (IT, Web & Mobile App Development). "
             "I can help you with our services, projects, leadership, office locations, and contact details. How can I assist you?"
         )
 
@@ -2175,9 +2184,9 @@ class RagHandler(BaseHTTPRequestHandler):
             rag_messages, hit_sources = build_rag_messages_with_sources(messages, ordered_sessions)
 
         route_label = "llm" if hit_sources else "no_context"
-        base_temp = _clamp_float(payload.get("temperature"), 0.55 if hit_sources else 0.65, 0.0, 1.0)
+        base_temp = _clamp_float(payload.get("temperature"), 0.3 if hit_sources else 0.35, 0.0, 1.0)
         if varied_reply:
-            base_temp = max(base_temp, 0.7)
+            base_temp = min(max(base_temp, 0.4), 0.45)
         upstream_payload = {
             "model": model_name,
             "messages": rag_messages,

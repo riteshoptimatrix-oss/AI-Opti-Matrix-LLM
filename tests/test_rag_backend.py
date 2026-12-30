@@ -108,6 +108,13 @@ class RagBackendTests(unittest.TestCase):
         self.assertEqual(msgs[2]["content"], convo[1]["content"])
         self.assertEqual(msgs[3]["content"], convo[2]["content"])
 
+    def test_identity_handles_bot_name_typos(self) -> None:
+        for q in ("what is you name", "what is your name", "whats ur name", "who r u"):
+            reply = rb.try_fast_identity_response([{"role": "user", "content": q}])
+            self.assertIsNotNone(reply, f"Expected identity reply for {q!r}")
+            self.assertIn("Opti Matrix AI", reply)
+            self.assertNotIn("Vishal Shah", reply)
+
     def test_session_memory_isolation_and_caps(self) -> None:
         with rb.SESSION_LOCK:
             rb.SESSION_MEMORY.clear()
