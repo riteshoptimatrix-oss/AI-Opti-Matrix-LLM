@@ -1320,18 +1320,16 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
         tz_mins = int(os.environ.get("TIMEZONE_OFFSET_MINUTES", "330"))
         local_hour = datetime.now(timezone(timedelta(minutes=tz_mins))).hour
         if 5 <= local_hour < 12:
-            time_greet = "Good morning"
+            time_greet, period = "Good morning", "morning"
         elif 12 <= local_hour < 17:
-            time_greet = "Good afternoon"
+            time_greet, period = "Good afternoon", "afternoon"
         elif 17 <= local_hour < 21:
-            time_greet = "Good evening"
+            time_greet, period = "Good evening", "evening"
         else:
-            time_greet = "Hello"
+            time_greet, period = "Hello", "night"
 
         if re.search(r"^\s*(?:ok(?:ay)?[\s,]+)?(?:thank\s*you|thanks|thx|shukriya|dhanyawad)\b", user_query):
             return f"You're welcome{name_part}! Let me know anytime you need help with **{company_name}**. 😊"
-        if re.search(r"^\s*(?:ok(?:ay)?[\s,]+)?good\s+night\b", user_query):
-            return f"Good night{name_part}! Feel free to reach out anytime you need help with **{company_name}**. 😊"
         if re.search(r"^\s*(?:ok(?:ay)?[\s,]+)?(?:good\s+day|have\s+a\s+(?:good|great|nice)\s+day)\b", user_query):
             return f"Have a great day{name_part}! Let me know if you need any assistance with **{company_name}**. 😊"
         if re.search(r"^\s*(?:ok(?:ay)?[\s,]+)?(?:bye|goodbye|see\s+you)\b", user_query):
@@ -1340,10 +1338,16 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
             return f"Alright, no problem{name_part}! Feel free to reach out anytime you need help with **{company_name}**. 😊"
         if re.search(r"^\s*(?:ohh?[\s,.]+)?(?:ok(?:ay)?)(?:[\s,.]+ok(?:ay)?)*[\s!.]*$", user_query):
             return f"Great{name_part}! Let me know anytime you need help with **{company_name}**. 😊"
-        gm = re.search(r"^\s*(?:hi|hello|hey)?[\s,]*good\s+(morning|afternoon|evening)\b", user_query)
+        gm = re.search(r"^\s*(?:(?:hi|hello|hey|ok(?:ay)?)[\s,]+)*good\s+(morning|afternoon|evening|night)\b", user_query)
         if gm:
             part = gm.group(1)
-            return f"Good {part}{name_part}! Hope you're having a wonderful {part}. How can I assist you with **{company_name}** today? 😊"
+            if part == period:
+                if period == "night":
+                    return f"Good night{name_part}! Feel free to reach out anytime you need help with **{company_name}**. 😊"
+                return f"Good {period}{name_part}! Hope you're having a wonderful {period}. How can I assist you with **{company_name}** today? 😊"
+            if period == "night":
+                return f"It's actually nighttime right now — good night{name_part}! Feel free to reach out anytime you need help with **{company_name}**. 😊"
+            return f"Good {period}{name_part}! (It's {period} right now.) How can I assist you with **{company_name}** today? 😊"
         if re.search(r"^\s*(?:hi|hello|hey|hii|helo|namaste)(?:\s+(?:there|team|bot|ai|sir|bro|bhai|bhaiii|friend))?[\s!.,?]*$", user_query):
             return f"{time_greet}{name_part}! Welcome to **{company_name}**. How can I help you today? 😊"
         if re.search(r"^\s*(?:how\s+are\s+you|how\s+r\s+u|how\s+ho|kaise\s+ho|kese\s+ho)\b", user_query):
