@@ -209,18 +209,19 @@ class RagBackendTests(unittest.TestCase):
                     self.assertIn("Vishal Shah", data["choices"][0]["message"]["content"])
                     conn.close()
 
-                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-                conn.request(
-                    "POST",
-                    "/v1/chat/completions",
-                    body=json.dumps({"messages": [{"role": "user", "content": "PHP ke projects dikhao"}], "stream": False}),
-                    headers={"Content-Type": "application/json"},
-                )
-                r = conn.getresponse()
-                self.assertEqual(r.status, 200)
-                data = json.loads(r.read().decode("utf-8"))
-                self.assertIn("Atal Hospitality", data["choices"][0]["message"]["content"])
-                conn.close()
+                with patch.object(rb, "ENABLE_PROJECT_FAST_PATH", True):
+                    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                    conn.request(
+                        "POST",
+                        "/v1/chat/completions",
+                        body=json.dumps({"messages": [{"role": "user", "content": "PHP ke projects dikhao"}], "stream": False}),
+                        headers={"Content-Type": "application/json"},
+                    )
+                    r = conn.getresponse()
+                    self.assertEqual(r.status, 200)
+                    data = json.loads(r.read().decode("utf-8"))
+                    self.assertIn("Atal Hospitality", data["choices"][0]["message"]["content"])
+                    conn.close()
         finally:
             srv.shutdown()
             srv.server_close()

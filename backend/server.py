@@ -43,6 +43,8 @@ LLAMA_CHAT_URL = os.environ.get("LLAMA_CHAT_URL", "http://127.0.0.1:1510/v1/chat
 DEFAULT_MODEL = os.environ.get("DEFAULT_MODEL", "Qwen_Qwen3-1.7B-Q4_K_M.gguf")
 ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
 ENABLE_FAQ_FAST_PATH = os.environ.get("ENABLE_FAQ_FAST_PATH", "false").lower() in ("1", "true", "yes")
+ENABLE_PROJECT_FAST_PATH = os.environ.get("ENABLE_PROJECT_FAST_PATH", "false").lower() in ("1", "true", "yes")
+ENABLE_MEMORY_FAST_PATH = os.environ.get("ENABLE_MEMORY_FAST_PATH", "false").lower() in ("1", "true", "yes")
 ENABLE_RESPONSE_CACHE = os.environ.get("ENABLE_RESPONSE_CACHE", "false").lower() in ("1", "true", "yes")
 HOST = os.environ.get("RAG_HOST", "127.0.0.1")
 PORT = int(os.environ.get("RAG_PORT", "2004"))
@@ -2031,13 +2033,28 @@ class RagHandler(BaseHTTPRequestHandler):
         )
 
         model_name = str(payload.get("model") or DEFAULT_MODEL)
+        guided_messages: list[dict[str, str]] | None = None
+        varied_reply = False
+
         memory_text = try_fast_memory_response(
             messages, str(chat_id) if chat_id is not None else None, ordered_sessions
         )
         if memory_text is not None:
-            self._send_fast_response(memory_text, model_name, stream)
-            self._log_request(request_id, "memory", [], start_time, None)
-            return
+            if ENABLE_MEMORY_FAST_PATH:
+                self._send_fast_response(memory_text, model_name, stream)
+                self._log_request(request_id, "memory", [], start_time, None)
+                return
+            guided_messages = [
+                {
+                    "role": "system",
+                    "content": (
+                        f"You are the official AI Assistant of {FACTS.get().get('company_name', 'Opti Matrix Solutions')}. "
+                        "Answer the user's question about their chat history or previous messages naturally and clearly using ONLY the Verified Memory below.\n\n"
+                        f"Verified Memory:\n{memory_text[:1500]}"
+                    ),
+                },
+                {"role": "user", "content": str(messages[-1].get("content", "")) if messages else ""},
+            ]
 
         if ENABLE_FAQ_FAST_PATH:
             faq_text = try_fast_faq_response(messages)
@@ -2046,18 +2063,28 @@ class RagHandler(BaseHTTPRequestHandler):
                 self._log_request(request_id, "faq", [], start_time, None)
                 return
 
-        project_text = try_fast_project_response(messages)
-        if project_text is not None:
-            self._send_fast_response(project_text, model_name, stream)
-            self._log_request(request_id, "project", [], start_time, None)
-            return
+        if guided_messages is None:
+            project_text = try_fast_project_response(messages)
+            if project_text is not None:
+                if ENABLE_PROJECT_FAST_PATH:
+                    self._send_fast_response(project_text, model_name, stream)
+                    self._log_request(request_id, "project", [], start_time, None)
+                    return
+                guided_messages = [
+                    {
+                        "role": "system",
+                        "content": (
+                            f"You are the official AI Assistant of {FACTS.get().get('company_name', 'Opti Matrix Solutions')}. "
+                            "Respond naturally and helpfully to the user's portfolio/project request using the Verified Project Data below. "
+                            "Present the relevant projects clearly with clickable links and include the portfolio link.\n\n"
+                            f"Verified Project Data:\n{project_text[:1800]}"
+                        ),
+                    },
+                    {"role": "user", "content": str(messages[-1].get("content", "")) if messages else ""},
+                ]
 
-        # Convert deterministic guard hits into tight LLM prompts so the LLM generates fresh, varied replies
-        # (only project lists & chat-history memory return without calling the LLM).
-        guided_messages: list[dict[str, str]] | None = None
-        varied_reply = False
-
-        unavailable_text = try_fast_unavailable_fact_response(messages)
+        if guided_messages is None:
+            unavailable_text = try_fast_unavailable_fact_response(messages)
         if unavailable_text is not None:
             guided_messages = [
                 {
