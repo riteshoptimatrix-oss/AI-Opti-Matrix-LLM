@@ -1331,6 +1331,8 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
             return f"Have a great day{name_part}! Let me know if you need any assistance with **{company_name}**. 😊"
         if re.search(r"^\s*(?:ok(?:ay)?[\s,]+)?(?:bye|goodbye|see\s+you)\b", user_query):
             return f"Goodbye{name_part}! Reach out anytime you need help with **{company_name}**. 😊"
+        if re.search(r"^\s*(?:no|nope|nah|nothing|all\s+good)(?:[\s,]+(?:thanks|thank\s*you|i\s+don'?t\s+need(?:\s+anything)?|not\s+now|all\s+good|nothing))?[\s!.]*$", user_query):
+            return f"Alright, no problem{name_part}! Feel free to reach out anytime you need help with **{company_name}**. 😊"
         gm = re.search(r"^\s*(?:hi|hello|hey)?[\s,]*good\s+(morning|afternoon|evening)\b", user_query)
         if gm:
             part = gm.group(1)
