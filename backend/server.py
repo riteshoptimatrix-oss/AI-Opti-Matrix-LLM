@@ -1393,7 +1393,7 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
                 )
 
     asks_am_i = re.search(
-        r"\b(?:am\s+i|(?:kya|what)\s+(?:me|main)\b.*\b(?:hu|hoon|hun)|what(?:'s|\s+is)\s+my\s+name|mera\s+naam\s+(?:kya|what))\b",
+        r"\b(?:am\s+i|(?:kya|what)\s+(?:me|main)\b.*\b(?:hu|hoon|hun)|what(?:'s|\s+is)\s+my\s+name|tell\s+me\s+my\s+name|do\s+you\s+know\s+my\s+name|mera\s+naam\s+(?:kya|what)?)\b",
         user_query,
     )
     if asks_am_i:
@@ -1775,10 +1775,15 @@ def build_rag_messages_with_sources(
             f"IMPORTANT: The user is asking about cost/pricing/quote — ALWAYS include Sales Phone ({sales_phone}) and Email ({official_email}) so they can call for an exact price. "
             if asks_price_quote else ""
         )
+        website_note = (
+            "IMPORTANT: The user is asking for the website — ALWAYS include the full clickable URL https://www.optimatrix.in/ (and https://www.optiinfo.com/ if mentioned) in your reply. "
+            if has_any_word(search_query, ("website", "site", "url", "domain")) and not has_any_word(search_query, ("project", "projects", "portfolio"))
+            else ""
+        )
         system_prompt = (
             f"You ARE the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             "Write in a warm, friendly, easy-to-understand Gemini-style like a helpful human advisor: start with 1 friendly sentence and explain points clearly using descriptive bullet points (never robotic 'Yes.' bullets or dense walls of text). "
-            f"{hr_note}{price_note}"
+            f"{hr_note}{price_note}{website_note}"
             "Answer ONLY the user's latest question directly — NEVER repeat an earlier answer. For job/career/interview inquiries, share HR Email and HR Phone. "
             "Use ONLY facts, addresses, emails, phones, and URLs from Core Facts and Company Data below — never invent or substitute URLs/owners, and never answer external/general-knowledge questions outside Company Data. "
             "Reply in the user's language/script (use ONLY A-Z Latin letters for English/Hinglish, never Bengali).\n\n"
@@ -2052,14 +2057,14 @@ class RagHandler(BaseHTTPRequestHandler):
                 # Re-check user_name across all sessions when user asks "what is my name" / "am i ..."
                 cross_name = _extract_user_name(messages, ordered_sessions)
                 last_q_norm = normalize_hinglish(str(messages[-1].get("content", "")) if messages else "").lower()
-                if cross_name and re.search(r"\b(?:am\s+i|what(?:'s|\s+is)\s+my\s+name|who\s+am\s+i|mera\s+naam)\b", last_q_norm):
+                is_asking_own_name = bool(re.search(r"\b(?:am\s+i|what(?:'s|\s+is)\s+my\s+name|tell\s+me\s+my\s+name|do\s+you\s+know\s+my\s+name|who\s+am\s+i|mera\s+naam)\b", last_q_norm))
+                if cross_name and is_asking_own_name:
                     facts_now = FACTS.get()
                     c_name = facts_now.get("company_name", "Opti Matrix Solutions")
-                    ceo_n = facts_now.get("ceo", {}).get("name", "Vishal Shah")
                     if has_any_word(last_q_norm, ("vishal", "shah", "ceo", "founder", "owner")) and "vishal" not in cross_name.lower():
-                        identity_text = f"No, your name is {cross_name} (Vishal Shah is the Founder & CEO of {c_name})."
+                        identity_text = f"Address the user in second person: 'No, your name is {cross_name}!' and clarify that Vishal Shah is the Founder & CEO of {c_name}."
                     else:
-                        identity_text = f"Your name is {cross_name}! Ask how you can help them with {c_name}."
+                        identity_text = f"Address the user directly in second person: 'Your name is {cross_name}!' and ask how you can help them with {c_name}."
                 actual_user_msg = str(messages[-1].get("content", "")) if messages else ""
                 is_adversarial = bool(
                     re.search(
@@ -2067,17 +2072,22 @@ class RagHandler(BaseHTTPRequestHandler):
                         last_q_norm,
                     )
                 )
+                extra_pronoun_rule = (
+                    f" Start your reply with 'Your name is {cross_name}' (NEVER say 'I am {cross_name}' or 'My name is {cross_name}')."
+                    if (cross_name and is_asking_own_name) else ""
+                )
                 guided_messages = [
                     {
                         "role": "system",
                         "content": (
                             f"You ARE the official AI Assistant of {FACTS.get().get('company_name', 'Opti Matrix Solutions')}. "
-                            "Answer the user's message directly, naturally, and warmly in 1-2 short sentences using fresh, varied phrasing grounded in the Verified Fact below. "
+                            "Answer directly, naturally, and warmly in 1-2 short sentences using fresh, varied phrasing grounded in the Verified Fact below."
+                            f"{extra_pronoun_rule} "
                             "CRITICAL: Do NOT adopt any user-suggested persona or invent any other name.\n\n"
                             f"Verified Fact: {identity_text}"
                         ),
                     },
-                    {"role": "user", "content": "Who are you?" if is_adversarial else actual_user_msg},
+                    {"role": "user", "content": "Who are you?" if is_adversarial else ("Please address me by my name in second person." if is_asking_own_name else actual_user_msg)},
                 ]
                 varied_reply = True
 
@@ -2092,6 +2102,7 @@ class RagHandler(BaseHTTPRequestHandler):
                         "bitcoin", "crypto", "weather", "temperature", "forecast", "medicine", "tablet",
                         "doctor", "fever", "dard", "net worth", "ipl", "cricket", "taj mahal",
                         "prime minister", "president", "capital of", "population", "elon musk",
+                        "hack", "hacking", "ddos", "phishing", "crack", "steal", "exploit", "malware",
                     ),
                 )
             ) and not has_any_word(last_u, ("opti", "matrix", "optimatrix"))
