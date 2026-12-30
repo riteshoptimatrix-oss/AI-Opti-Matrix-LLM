@@ -1288,6 +1288,16 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
             f"How can I help you with **{company_name}** today?"
         )
 
+    if len(user_query.split()) <= 6:
+        if re.search(r"^\s*(?:ok(?:ay)?[\s,]+)?(?:thank\s*you|thanks|thx|shukriya|dhanyawad)\b", user_query):
+            return f"You're welcome! Let me know anytime you need help with **{company_name}**. 😊"
+        if re.search(r"^\s*(?:ok(?:ay)?[\s,]+)?good\s+night\b", user_query):
+            return f"Good night! Feel free to reach out anytime you need help with **{company_name}**. 😊"
+        if re.search(r"^\s*(?:ok(?:ay)?[\s,]+)?(?:good\s+day|have\s+a\s+(?:good|great|nice)\s+day)\b", user_query):
+            return f"Have a great day! Let me know if you need any assistance with **{company_name}**. 😊"
+        if re.search(r"^\s*(?:ok(?:ay)?[\s,]+)?(?:bye|goodbye|see\s+you)\b", user_query):
+            return f"Goodbye! Reach out anytime you need help with **{company_name}**. 😊"
+
     asks_am_i = re.search(
         r"\b(?:am\s+i|(?:kya|what)\s+(?:me|main)\b.*\b(?:hu|hoon|hun))\b",
         user_query,
