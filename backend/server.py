@@ -976,14 +976,17 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
         )
 
     # 3. Pricing / Quote & Payment Terms
-    asks_price_quote = has_any_word(user_query, ("pricing", "cost", "quote", "quotation", "estimate", "budget", "charges", "fees"))
+    asks_price_quote = has_any_word(user_query, ("price", "pricing", "cost", "quote", "quotation", "estimate", "budget", "charges", "fees", "rate", "rates"))
     if asks_price_quote:
-        sections.append(
-            f"💰 **{company_name} — Pricing & Custom Quote**\n\n"
-            "- Project cost depends on your specific requirements, features, design complexity, and timeline — we share a clear fixed-price proposal after a quick discussion.\n"
-            f"- 💼 **Sales / Free Quote:** {sales_phone}\n"
-            f"- 📧 **Email:** {official_email}"
-        )
+        head_phone = facts.get("head_office_phone", "")
+        quote_lines = [
+            f"💰 **{company_name} — Pricing & Custom Quote**\n",
+            "- For an **exact price**, please call our team directly — project cost depends on your specific requirements, features, design complexity, and timeline.",
+            f"- 📞 **Call Sales for Exact Quote:** {sales_phone}" if sales_phone else "",
+            f"- 📞 **Head Office:** {head_phone}" if head_phone else "",
+            f"- 📧 **Email:** {official_email}" if official_email else "",
+        ]
+        sections.append("\n".join(line for line in quote_lines if line))
 
     payment_terms = facts.get("payment_terms", [])
     if payment_terms and has_any_word(user_query, ("payment", "upfront", "advance", "milestone", "pricing", "cost")):
