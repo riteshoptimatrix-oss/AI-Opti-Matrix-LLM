@@ -1160,10 +1160,13 @@ def try_fast_unavailable_fact_response(messages: list[dict[str, Any]]) -> str | 
 
     asks_timings = has_any_word(user_query, ("holiday", "holidays", "weekend"))
     asks_salary = has_any_word(user_query, ("salary", "package", "stipend", "ctc"))
-    asks_headcount = has_any_word(user_query, ("employee", "employees", "team", "staff", "members", "headcount")) and has_any_word(
+    asks_headcount = has_any_word(user_query, ("employee", "employees", "developer", "developers", "engineer", "engineers", "designer", "designers", "team", "staff", "members", "headcount", "people")) and has_any_word(
         user_query, ("how many", "count", "size", "number", "total")
     )
-    if not (asks_timings or asks_salary or asks_headcount):
+    asks_openings = has_any_word(user_query, ("opening", "openings", "vacancy", "vacancies", "position", "positions", "domain", "domains", "role", "roles")) and has_any_word(
+        user_query, ("intern", "internship", "internships", "job", "jobs", "hiring", "career", "careers")
+    )
+    if not (asks_timings or asks_salary or asks_headcount or asks_openings):
         return None
 
     facts = FACTS.get()
@@ -1172,6 +1175,14 @@ def try_fast_unavailable_fact_response(messages: list[dict[str, Any]]) -> str | 
     head_phone = facts.get("head_office_phone", "+91 81283 61116")
     hr_email = facts.get("hr_email", "hr@optiinfo.com")
     hr_phone = facts.get("hr_phone", "+91 99792 61116")
+
+    if asks_openings:
+        return (
+            f"Current open positions and internship domains at **{company_name}** are not listed in my public records and vary based on active requirements. 😊\n\n"
+            f"For current internship or job openings, please reach out to our HR team directly:\n"
+            f"- 📧 **HR Email:** {hr_email}\n"
+            f"- 📞 **HR Phone:** {hr_phone}"
+        )
 
     if asks_headcount:
         return (
@@ -1383,7 +1394,7 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
                 )
 
     asks_am_i = re.search(
-        r"\b(?:am\s+i|(?:kya|what)\s+(?:me|main)\b.*\b(?:hu|hoon|hun))\b",
+        r"\b(?:am\s+i|(?:kya|what)\s+(?:me|main)\b.*\b(?:hu|hoon|hun)|what(?:'s|\s+is)\s+my\s+name|mera\s+naam\s+(?:kya|what))\b",
         user_query,
     )
     if asks_am_i:
@@ -1412,7 +1423,7 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
             )
         return f"I don't know your name yet — feel free to introduce yourself or ask anything about **{company_name}**!"
 
-    asks_who_are_you = bool(re.search(r"\bwho\s+(?:are|is)\s+you\b|\bwhat\s+are\s+you\b", user_query))
+    asks_who_are_you = bool(re.search(r"\bwho\s+(?:are|is)\s+you\b|\bwhat\s+are\s+you\b|\bwhat(?:'s|\s+is)\s+your\s+name\b|\b(?:your|tumhara|aapka)\s+naam\b", user_query))
     asks_who_dev = bool(re.search(r"\bwho\s+(?:developed|created|made|built|owns|trained)\s+you\b", user_query))
     if asks_who_are_you or asks_who_dev:
         if asks_who_dev:
