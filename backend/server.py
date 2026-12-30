@@ -937,8 +937,6 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
             if matched_office.get("include_sales_hr") or matched_office.get("key") == "bhuj":
                 lines.append(f"- 💼 **Sales Inquiries:** {sales_phone}")
                 lines.append(f"- 🤝 **HR / Job Inquiries:** {hr_phone}")
-            elif matched_office.get("key") == "bhuj":
-                lines.append(f"- 🤝 **HR / Job Inquiries:** {hr_phone}")
             lines.append(f"- 📧 **Email:** {official_email}")
             sections.append("\n".join(lines))
         else:
@@ -1500,7 +1498,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
     social_summary = ", ".join(f"{s['label']}: {s['url']}" for s in social_links if s.get("url"))
     quick_facts = (
         f"Company: {company_name} | Website: https://www.optimatrix.in/ | Portfolio: https://www.optimatrix.in/portfolio | "
-        f"CEO/Founder: {ceo.get('name', 'Vishal Shah')} (IT since {ceo.get('experience_since', '2007')}, {ceo.get('projects_delivered', '500+')} projects, LinkedIn: {ceo.get('linkedin_url', '')}) | "
+        f"Founder & CEO (human, NOT the AI): {ceo.get('name', 'Vishal Shah')} (IT since {ceo.get('experience_since', '2007')}, {ceo.get('projects_delivered', '500+')} projects, LinkedIn: {ceo.get('linkedin_url', '')}) | "
         f"Email: {official_email} | Sales: {sales_phone} | Head Office (Ahmedabad): {head_phone} | "
         + (f"Office Timings: {office_timings} | " if office_timings else "")
         + f"HR: {hr_email} / {hr_phone} | "
@@ -2127,7 +2125,10 @@ class RagHandler(BaseHTTPRequestHandler):
         }
 
         cache_material = json.dumps(
-            {"version": INDEX.version, "payload": upstream_payload},
+            {
+                "version": INDEX.version,
+                "payload": {k: v for k, v in upstream_payload.items() if k != "stream"},
+            },
             sort_keys=True,
         ).encode("utf-8")
         cache_key = hashlib.sha256(cache_material).hexdigest()
