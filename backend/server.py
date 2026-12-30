@@ -1307,7 +1307,7 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
             f"How can I help you with **{company_name}** today?"
         )
 
-    if len(user_query.split()) <= 6:
+    if len(user_query.split()) <= 8:
         # Extract user's name if they introduced themselves earlier in this chat
         u_name = ""
         for m in messages[:-1]:
@@ -1347,7 +1347,7 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
             return f"Have a great day{name_part}! Let me know if you need any assistance with **{company_name}**. 😊"
         if re.search(r"^\s*(?:ok(?:ay)?[\s,]+)?(?:bye|goodbye|see\s+you)\b", user_query):
             return f"Goodbye{name_part}! Reach out anytime you need help with **{company_name}**. 😊"
-        if re.search(r"^\s*(?:no|nope|nah|nothing|all\s+good)(?:[\s,]+(?:thanks|thank\s*you|i\s+don'?t\s+need(?:\s+anything)?|not\s+now|all\s+good|nothing))?[\s!.]*$", user_query):
+        if re.search(r"^\s*(?:no|nope|nah|nothing|all\s+good)(?:[\s,]+(?:thanks|thank\s*you|(?:i|you)\s+don'?t\s+need(?:\s+(?:anything|to\s+(?:assist|help)(?:\s+me)?))?|not\s+now|all\s+good|nothing(?:\s+else)?))?[\s!.]*$", user_query):
             return f"Alright, no problem{name_part}! Feel free to reach out anytime you need help with **{company_name}**. 😊"
         if re.search(r"^\s*(?:ohh?[\s,.]+)?(?:ok(?:ay)?)(?:[\s,.]+ok(?:ay)?)*[\s!.]*$", user_query):
             return f"Great{name_part}! Let me know anytime you need help with **{company_name}**. 😊"
