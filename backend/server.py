@@ -1653,18 +1653,24 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         # and none of its subject words appear in retrieved Company Data, refuse out-of-scope.
         who_m = re.match(r"^\s*(?:who|what)\s+(?:is|was|are|won|created|built|invented|wrote|discovered)\s+(?:the\s+)?([a-z0-9][a-z0-9\s]{1,45})\??\s*$", search_query.lower())
         stop_check = {"the", "you", "your", "ceo", "founder", "owner", "opti", "matrix", "hi", "hello", "what", "who", "how", "won", "created", "built"}
-        in_company_scope_here = has_any_word(
-            search_query,
-            (
-                "opti", "matrix", "optimatrix", "website", "app", "software", "project", "projects",
-                "service", "services", "company", "business", "develop", "build",
-                "contact", "office", "ceo", "founder", "team", "hr", "job",
-                "career", "payment", "price", "cost", "quotation", "social",
-            ),
-        ) and not bool(
-            re.search(
-                r"\b(?:ceo|founder|owner|boss|head|director)\s+(?:of|at|for)\s+(?!opti\s*matrix\b|optimatrix\b|your\b|the\s+company\b|this\s+company\b)[a-z]+",
-                search_query.lower(),
+        is_project_inquiry = bool(
+            re.search(r"\b(?:i|we)\s+(?:want|need|would\s+like)\s+to\s+(?:make|build|develop|create|automate|integrate)\b", search_query.lower())
+            or has_any_word(search_query, ("automation", "workflow", "crm", "erp", "dashboard", "portal", "integration", "chatbot", "whatsapp", "meta"))
+        )
+        in_company_scope_here = is_project_inquiry or (
+            has_any_word(
+                search_query,
+                (
+                    "opti", "matrix", "optimatrix", "website", "app", "software", "project", "projects",
+                    "service", "services", "company", "business", "develop", "build",
+                    "contact", "office", "ceo", "founder", "team", "hr", "job",
+                    "career", "payment", "price", "cost", "quotation", "social",
+                ),
+            ) and not bool(
+                re.search(
+                    r"\b(?:ceo|founder|owner|boss|head|director)\s+(?:of|at|for)\s+(?!opti\s*matrix\b|optimatrix\b|your\b|the\s+company\b|this\s+company\b)[a-z]+",
+                    search_query.lower(),
+                )
             )
         )
         bare_words = [
@@ -1735,7 +1741,9 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
         )
     else:
-        in_company_scope = has_any_word(
+        in_company_scope = bool(
+            re.search(r"\b(?:i|we)\s+(?:want|need|would\s+like)\s+to\s+(?:make|build|develop|create|automate|integrate)\b", search_query.lower())
+        ) or has_any_word(
             search_query,
             (
                 "opti", "matrix", "optimatrix", "website", "app", "software", "project", "projects",
@@ -1743,6 +1751,7 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
                 "me", "my", "i", "contact", "office", "offices", "branch", "branches", "ceo", "founder",
                 "team", "hr", "job", "career", "payment", "price", "pricing", "cost", "quote", "quotation",
                 "social", "timing", "timings", "hours", "saturday", "sunday", "open",
+                "automation", "workflow", "crm", "erp", "dashboard", "portal", "integration", "chatbot", "whatsapp", "meta",
             ),
         )
         if not in_company_scope:
