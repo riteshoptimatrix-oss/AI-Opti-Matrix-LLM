@@ -1171,7 +1171,7 @@ def try_fast_support_response(messages: list[dict[str, Any]]) -> str | None:
         if m.get("role") == "assistant":
             prev_assistant = str(m.get("content", "")).lower()
             break
-    if prev_assistant and ("detailed quotation" in prev_assistant or "tailored quotation" in prev_assistant):
+    if prev_assistant and "quotation" in prev_assistant and any(k in prev_assistant for k in ("following details", "detailed quotation", "tailored quotation", "provide a quotation")):
         if not has_any_word(user_query, ("office", "address", "location", "ceo", "vishal", "hr", "salary", "project", "projects", "portfolio")):
             return (
                 f"Thank you for sharing your requirements! 🙌\n\n"
@@ -1797,7 +1797,7 @@ class RagHandler(BaseHTTPRequestHandler):
             ENABLE_FAQ_FAST_PATH
             or has_any_word(
                 normalize_hinglish(str(messages[-1].get("content", "")) if messages else ""),
-                ("payment", "upfront", "milestone", "terms", "vishal", "ceo", "founder", "owner", "location", "address", "office", "branch", "contact", "phone", "email", "hr", "interview"),
+                ("payment", "upfront", "milestone", "terms", "pricing", "cost", "price", "quote", "quotation", "budget", "vishal", "ceo", "founder", "owner", "location", "address", "office", "branch", "contact", "phone", "email", "hr", "interview"),
             )
         ):
             self._send_fast_response(faq_text, model_name, stream)
