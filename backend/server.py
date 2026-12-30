@@ -2085,20 +2085,20 @@ class RagHandler(BaseHTTPRequestHandler):
 
         if guided_messages is None:
             unavailable_text = try_fast_unavailable_fact_response(messages)
-        if unavailable_text is not None:
-            guided_messages = [
-                {
-                    "role": "system",
-                    "content": (
-                        f"You ARE the official AI Assistant of {FACTS.get().get('company_name', 'Opti Matrix Solutions')}. "
-                        "Rephrase the verified fact below in your own natural, friendly, varied words (1-3 short sentences). "
-                        "Include the exact email/phone numbers if present, and NEVER invent numbers, salaries, or open roles.\n\n"
-                        f"Verified Fact:\n{unavailable_text}"
-                    ),
-                },
-                {"role": "user", "content": str(messages[-1].get("content", "")) if messages else ""},
-            ]
-            varied_reply = True
+            if unavailable_text is not None:
+                guided_messages = [
+                    {
+                        "role": "system",
+                        "content": (
+                            f"You ARE the official AI Assistant of {FACTS.get().get('company_name', 'Opti Matrix Solutions')}. "
+                            "Rephrase the verified fact below in your own natural, friendly, varied words (1-3 short sentences). "
+                            "Include the exact email/phone numbers if present, and NEVER invent numbers, salaries, or open roles.\n\n"
+                            f"Verified Fact:\n{unavailable_text}"
+                        ),
+                    },
+                    {"role": "user", "content": str(messages[-1].get("content", "")) if messages else ""},
+                ]
+                varied_reply = True
 
         if guided_messages is None:
             identity_text = try_fast_identity_response(messages)
