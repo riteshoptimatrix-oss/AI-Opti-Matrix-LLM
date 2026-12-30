@@ -980,6 +980,25 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
     if social_text:
         sections.append(social_text)
 
+    # 5. Office Timings / Working Days (from facts.json)
+    office_timings = facts.get("office_timings", "")
+    asks_timings_days = has_any_word(user_query, ("timing", "timings", "hours", "saturday", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "open", "closed", "working"))
+    if office_timings and asks_timings_days:
+        head_phone = facts.get("head_office_phone", "+91 81283 61116")
+        if has_any_word(user_query, ("saturday", "sunday")):
+            sections.append(
+                f"🕒 **{company_name}** official office hours are **{office_timings}** (closed on weekends).\n\n"
+                f"For appointments or urgent inquiries, please reach out:\n"
+                f"- 📧 **Email:** {official_email}\n"
+                f"- 📞 **Head Office (Ahmedabad):** {head_phone}"
+            )
+        else:
+            sections.append(
+                f"🕒 **{company_name} — Office Timings:** **{office_timings}**\n\n"
+                f"- 📧 **Email:** {official_email}\n"
+                f"- 📞 **Head Office (Ahmedabad):** {head_phone}"
+            )
+
     return "\n\n".join(sections) if sections else None
 
 
@@ -1797,7 +1816,7 @@ class RagHandler(BaseHTTPRequestHandler):
             ENABLE_FAQ_FAST_PATH
             or has_any_word(
                 normalize_hinglish(str(messages[-1].get("content", "")) if messages else ""),
-                ("payment", "upfront", "milestone", "terms", "pricing", "cost", "price", "quote", "quotation", "budget", "vishal", "ceo", "founder", "owner", "location", "address", "office", "branch", "contact", "phone", "email", "hr", "interview"),
+                ("payment", "upfront", "milestone", "terms", "pricing", "cost", "price", "quote", "quotation", "budget", "vishal", "ceo", "founder", "owner", "location", "address", "office", "branch", "contact", "phone", "email", "hr", "interview", "timing", "timings", "hours", "saturday", "sunday"),
             )
         ):
             self._send_fast_response(faq_text, model_name, stream)
