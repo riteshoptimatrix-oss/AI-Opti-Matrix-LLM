@@ -721,6 +721,7 @@ NON_TYPO_WORDS = {
     "contract", "contracts", "content", "contest", "context", "direct",
     "format", "import", "report", "support", "create", "credit", "design",
     "market", "custom", "client", "clients", "server", "public", "record",
+    "develop", "developing", "step", "steps", "process", "project", "projects",
 }
 
 
@@ -791,7 +792,7 @@ def try_fast_project_response(messages: list[dict[str, Any]]) -> str | None:
     is_how_many = "how many" in user_query
     has_explicit_portfolio = has_any_word(user_query, ("portfolio", "eportfolio", "list", "show", "display", "examples", "sample"))
     if (
-        has_any_word(user_query, ("where", "location", "address", "office", "contact", "price", "cost", "payment", "official", "crash", "crashing", "bug", "bugs", "error", "errors", "fix", "issue", "issues", "problem", "broken", "repair", "support", "blockchain", "ai", "ml", "react", "flutter", "shopify", "laravel", "python", "java", "node", "angular"))
+        has_any_word(user_query, ("where", "location", "address", "office", "contact", "price", "cost", "payment", "official", "step", "steps", "process", "procedure", "guide", "crash", "crashing", "bug", "bugs", "error", "errors", "fix", "issue", "issues", "problem", "broken", "repair", "support", "blockchain", "ai", "ml", "react", "flutter", "shopify", "laravel", "python", "java", "node", "angular"))
         or (has_any_word(user_query, ("develop", "build")) and not (has_explicit_portfolio and (matched_tech or matched_cat)))
         or (has_any_word(user_query, ("how",)) and not is_how_many)
         or (
