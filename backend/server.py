@@ -957,9 +957,15 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
                 lines.append(f"{idx}. **{o['short_label']}:** {o['address']} — 📞 {o['phone']}")
             sections.append("\n".join(lines))
 
-    # 2. Leadership / CEO / Founder
+    # 2. Leadership / CEO / Founder (skip if asking about an external company like "CEO of Google")
     ceo = facts.get("ceo", {})
-    if ceo and has_any_word(user_query, ("ceo", "founder", "owner", "boss", "leadership", "vishal")):
+    asks_external_ceo = bool(
+        re.search(
+            r"\b(?:ceo|founder|owner|boss|head|director)\s+(?:of|at|for)\s+(?!opti\s*matrix\b|optimatrix\b|your\b|the\s+company\b|this\s+company\b)[a-z]+",
+            user_query,
+        )
+    )
+    if ceo and not asks_external_ceo and has_any_word(user_query, ("ceo", "founder", "owner", "boss", "leadership", "vishal")):
         sections.append(
             f"👨‍💼 **{ceo.get('name')}** is the **{ceo.get('title')}** of **{company_name}** 🚀\n\n"
             f"- 🎓 Computer Science graduate with strong IT experience since **{ceo.get('experience_since')}**\n"
@@ -1524,19 +1530,40 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
                 f"[Source: {h['source']}]\n{h['text']}" for h in hits
             )[:MAX_CONTEXT_CHARS]
 
-        # If user asks "who is X" / "what is X" or sends a bare 1-3 word external name/topic (e.g. "ratan tata", "what is kheni")
-        # and none of its words appear as whole words in retrieved Company Data, refuse out-of-scope.
-        who_m = re.match(r"^\s*(?:who|what)\s+(?:is|was|are)\s+([a-z][a-z\s]{1,40})\??\s*$", search_query.lower())
-        stop_check = {"the", "you", "your", "ceo", "founder", "owner", "opti", "matrix", "hi", "hello", "what", "who", "how"}
+        # If user asks "who is X" / "who won X" / "what is X" or sends an out-of-scope external query
+        # (e.g. "who won FIFA World Cup 2022?", "who is CEO of Google?", "translate ... into French")
+        # and none of its subject words appear in retrieved Company Data, refuse out-of-scope.
+        who_m = re.match(r"^\s*(?:who|what)\s+(?:is|was|are|won|created|built|invented|wrote|discovered)\s+(?:the\s+)?([a-z0-9][a-z0-9\s]{1,45})\??\s*$", search_query.lower())
+        stop_check = {"the", "you", "your", "ceo", "founder", "owner", "opti", "matrix", "hi", "hello", "what", "who", "how", "won", "created", "built"}
+        in_company_scope_here = has_any_word(
+            search_query,
+            (
+                "opti", "matrix", "optimatrix", "website", "app", "software", "project", "projects",
+                "service", "services", "company", "business", "develop", "build",
+                "contact", "office", "ceo", "founder", "team", "hr", "job",
+                "career", "payment", "price", "cost", "quotation", "social",
+            ),
+        ) and not bool(
+            re.search(
+                r"\b(?:ceo|founder|owner|boss|head|director)\s+(?:of|at|for)\s+(?!opti\s*matrix\b|optimatrix\b|your\b|the\s+company\b|this\s+company\b)[a-z]+",
+                search_query.lower(),
+            )
+        )
         bare_words = [
             w for w in tokenize(search_query)
             if len(w) >= 3 and w not in stop_check
-        ] if (not has_topic and len(search_query.split()) <= 3) else []
+        ] if (not has_topic and not in_company_scope_here) else []
         check_words = (
             [w for w in who_m.group(1).strip().split() if len(w) >= 3 and w not in stop_check]
             if who_m else bare_words
         )
-        if check_words and not any(re.search(rf"\b{re.escape(w)}\b", context_blocks.lower()) for w in check_words):
+        if (check_words and not any(re.search(rf"\b{re.escape(w)}\b", context_blocks.lower()) for w in check_words)) or (
+            not in_company_scope_here
+            and (
+                re.search(r"\btranslate\b.*\binto\b|\bdistance\s+between\b|\bwho\s+(?:won|created|built|invented|wrote)\b|\bshould\s+i\s+buy\b", search_query.lower())
+                or re.search(r"\b(?:ceo|founder|owner)\s+(?:of|at|for)\s+(?!opti\s*matrix\b|optimatrix\b)[a-z]+", search_query.lower())
+            )
+        ):
             out_of_scope_sys = (
                 f"You ARE the official AI Assistant of {company_name}. "
                 f"Politely tell the user in 1-2 short sentences that you can only answer questions about {company_name} (services, projects, leadership, offices, and contact) and do not have information on that external topic, and invite them to ask about {company_name} or contact {official_email}. "
@@ -1889,6 +1916,23 @@ class RagHandler(BaseHTTPRequestHandler):
             enable_thinking = bool(raw_kwargs["enable_thinking"])
 
         rag_messages, hit_sources = build_rag_messages_with_sources(messages)
+        sys_content = rag_messages[0]["content"] if rag_messages else ""
+        if (
+            "do not have information on that external topic" in sys_content
+            or "do not have information outside company data" in sys_content
+            or "cannot write general code or answer external topics" in sys_content
+        ):
+            facts = FACTS.get()
+            company_name = facts.get("company_name", "Opti Matrix Solutions")
+            official_email = facts.get("official_email", "info@optimatrix.in")
+            refusal = (
+                f"I am the official AI Assistant of **{company_name}**. "
+                f"I can only answer questions about **{company_name}** (services, projects, leadership, offices, and contact) and cannot answer external or general-knowledge questions.\n\n"
+                f"Feel free to ask about **{company_name}** or contact **{official_email}**!"
+            )
+            self._send_fast_response(refusal, model_name, stream)
+            self._log_request(request_id, "out_of_scope", [], start_time, None)
+            return
         route_label = "llm" if hit_sources else "no_context"
         upstream_payload = {
             "model": model_name,
