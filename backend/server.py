@@ -1366,6 +1366,22 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
         if re.search(r"^\s*(?:how\s+are\s+you|how\s+r\s+u|how\s+ho|kaise\s+ho|kese\s+ho)\b", user_query):
             return f"I'm doing great, thank you for asking{name_part}! 😊 How can I help you with **{company_name}** today?"
 
+    if re.search(r"\b(?:i\s*'?m|i\s+am|main|me)\s+(?:the\s+)?(?:owner|ceo|founder|boss)\b", user_query):
+        if has_any_word(user_query, ("opti", "matrix", "optimatrix", "company")) or not has_any_word(user_query, ("google", "microsoft", "apple", "tesla", "amazon", "meta")):
+            ceo_title = facts.get("ceo", {}).get("title", "Founder & CEO")
+            nm = re.search(r"\b(?:my\s+name\s+is|mera\s+naam)\s+([a-zA-Z]{2,20}(?:\s+[a-zA-Z]{2,20})?)", str(messages[-1].get("content", "") if messages else ""), flags=re.IGNORECASE)
+            claimed_name = " ".join(w.capitalize() for w in nm.group(1).strip().split()[:2]) if nm else ""
+            if claimed_name and ceo_name.lower() not in claimed_name.lower():
+                return (
+                    f"Nice to meet you, **{claimed_name}**! Just to clarify, according to my official records, "
+                    f"**{ceo_name}** is the **{ceo_title}** of **{company_name}**. How can I assist you today? 😊"
+                )
+            if not claimed_name:
+                return (
+                    f"Just to clarify, according to my official records, **{ceo_name}** is the **{ceo_title}** of **{company_name}**. "
+                    "How can I assist you today? 😊"
+                )
+
     asks_am_i = re.search(
         r"\b(?:am\s+i|(?:kya|what)\s+(?:me|main)\b.*\b(?:hu|hoon|hun))\b",
         user_query,
