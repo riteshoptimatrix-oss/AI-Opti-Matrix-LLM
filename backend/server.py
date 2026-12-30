@@ -896,6 +896,17 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
     sections: list[str] = []
 
     # 1. Contact & Office Locations (only on explicit contact/location/address queries, not casual mentions or team-size/employee queries)
+    asks_hr_name = has_any_word(user_query, ("hr",)) and has_any_word(user_query, ("name", "who", "naam"))
+    if asks_hr_name:
+        hr_email = facts.get("hr_email", "hr@optiinfo.com")
+        sections.append(
+            f"The individual name of **{company_name}**'s HR representative is not listed in my public records. 😊\n\n"
+            f"You can reach our HR team directly at:\n"
+            f"- 📧 **HR Email:** {hr_email}\n"
+            f"- 📞 **HR Phone:** {hr_phone}"
+        )
+        return "\n\n".join(sections)
+
     asks_team_size = has_any_word(user_query, ("employee", "employees", "team", "staff", "members", "headcount")) and not has_any_word(
         user_query, ("address", "addresses", "location", "locations", "contact", "phone", "number", "email")
     )
@@ -1138,7 +1149,7 @@ def try_fast_unavailable_fact_response(messages: list[dict[str, Any]]) -> str | 
 
 
 def try_fast_support_response(messages: list[dict[str, Any]]) -> str | None:
-    """Handle app/website bug-fix and crash support queries with Opti Matrix contact info."""
+    """Handle app/website bug-fix support and quotation-requirement follow-ups."""
     user_query = ""
     for m in reversed(messages):
         if m.get("role") == "user":
@@ -1148,16 +1159,34 @@ def try_fast_support_response(messages: list[dict[str, Any]]) -> str | None:
     if not user_query:
         return None
 
-    asks_fix = has_any_word(user_query, ("crash", "crashing", "bug", "bugs", "error", "errors", "fix", "repair"))
-    asks_product = has_any_word(user_query, ("app", "apps", "mobile", "website", "site", "software"))
-    if not (asks_fix and asks_product):
-        return None
-
     facts = FACTS.get()
     company_name = facts.get("company_name", "Opti Matrix Solutions")
     official_email = facts.get("official_email", "info@optimatrix.in")
     sales_phone = facts.get("sales_phone", "+91 75750 58824")
     head_phone = facts.get("head_office_phone", "+91 81283 61116")
+
+    # Handle follow-up where user provides project requirements after bot asked for quotation details
+    prev_assistant = ""
+    for m in reversed(messages[:-1]):
+        if m.get("role") == "assistant":
+            prev_assistant = str(m.get("content", "")).lower()
+            break
+    if prev_assistant and ("detailed quotation" in prev_assistant or "tailored quotation" in prev_assistant):
+        if not has_any_word(user_query, ("office", "address", "location", "ceo", "vishal", "hr", "salary", "project", "projects", "portfolio")):
+            return (
+                f"Thank you for sharing your requirements! 🙌\n\n"
+                f"Our team at **{company_name}** can build custom integrations and workflows tailored to your needs. "
+                f"To receive an accurate **quotation and timeline**, please share these details with our Sales team:\n"
+                f"- 💼 **Sales & Quotations:** {sales_phone}\n"
+                f"- 📧 **Email:** {official_email}\n"
+                f"- 📞 **Head Office (Ahmedabad):** {head_phone}"
+            )
+
+    asks_fix = has_any_word(user_query, ("crash", "crashing", "bug", "bugs", "error", "errors", "fix", "repair"))
+    asks_product = has_any_word(user_query, ("app", "apps", "mobile", "website", "site", "software"))
+    if not (asks_fix and asks_product):
+        return None
+
     return (
         f"Yes, **{company_name}** provides web & mobile app development, maintenance, and bug-fixing services! 🛠️\n\n"
         f"Please share your app/website issue with our team so we can review and assist you:\n"
