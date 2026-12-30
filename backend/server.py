@@ -680,7 +680,7 @@ HINGLISH_REPLACEMENTS = [
     (r"\b(puchu|poochu|puchhu|pooch)\b", "ask"),
     (r"\b(kon|kaun)\s+(hai|ho|h)\b", "who is"),
     (r"\b(kahan|kaha|kidhar)\b", "where location address office"),
-    (r"\b(banvani|banwani|banana|banwana|bana|banwa)\b", "develop build"),
+    (r"\b(banvani|banwani|banani|bnani|bnvani|bnwana|banana|banwana|bana|banwa)\b", "develop build"),
     (r"\b(skte|sakte|sakta|sakti)\b", "can"),
     (r"\b(bata|batao|bataiye|btao|btaiye|dikhao|dikha|dikhaiye)\b", "show share"),
     (r"\b(apna|apni|apne|tumhara|tumhari|tumhare|aapka|aapki|aapke)\b", "your company"),
@@ -1209,6 +1209,25 @@ def try_fast_support_response(messages: list[dict[str, Any]]) -> str | None:
                 f"- 📞 **Head Office (Ahmedabad):** {head_phone}"
             )
 
+    asks_build_guide = (
+        has_any_word(user_query, ("develop", "build"))
+        and has_any_word(user_query, ("website", "app", "apps", "mobile", "software", "ecommerce", "site"))
+        and has_any_word(user_query, ("what", "how", "start", "process", "step", "steps", "guide"))
+        and not has_any_word(user_query, ("portfolio", "projects", "list", "show"))
+    )
+    if asks_build_guide:
+        return (
+            f"Awesome! We'd love to help you build your project at **{company_name}** 🚀\n\n"
+            "Here is how to get started:\n"
+            "1. **Share your requirements** (type of website/app, key features, and timeline).\n"
+            "2. **Get a clear proposal & fixed-price quote** from our team.\n"
+            "3. **Kick off with milestone-based development** (design approval, beta, and launch).\n\n"
+            f"Reach out to our Sales team directly to start:\n"
+            f"- 💼 **Sales & Project Inquiries:** {sales_phone}\n"
+            f"- 📧 **Email:** {official_email}\n"
+            f"- 📞 **Head Office:** {head_phone}"
+        )
+
     asks_fix = has_any_word(user_query, ("crash", "crashing", "bug", "bugs", "error", "errors", "fix", "repair"))
     asks_product = has_any_word(user_query, ("app", "apps", "mobile", "website", "site", "software"))
     if not (asks_fix and asks_product):
@@ -1580,7 +1599,8 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
             if asks_payment else ""
         )
         core_facts = (
-            f"CEO/Founder/Owner: {ceo.get('name', 'Vishal Shah')} | "
+            f"Company: {company_name} | "
+            f"Founder & CEO (human, NOT the AI): {ceo.get('name', 'Vishal Shah')} | "
             "Offices: " + ", ".join(str(o.get("short_label", "")) for o in facts.get("offices", []) if isinstance(o, dict)) + " | "
             + (f"Office Timings: {office_timings} | " if office_timings else "")
             + f"Email: {official_email} | Sales: {sales_phone} | Head Office: {head_phone} | HR: {hr_email} / {hr_phone}"
