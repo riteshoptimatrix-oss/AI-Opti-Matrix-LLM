@@ -1654,8 +1654,21 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         who_m = re.match(r"^\s*(?:who|what)\s+(?:is|was|are|won|created|built|invented|wrote|discovered)\s+(?:the\s+)?([a-z0-9][a-z0-9\s]{1,45})\??\s*$", search_query.lower())
         stop_check = {"the", "you", "your", "ceo", "founder", "owner", "opti", "matrix", "hi", "hello", "what", "who", "how", "won", "created", "built"}
         is_project_inquiry = bool(
-            re.search(r"\b(?:i|we)\s+(?:want|need|would\s+like)\s+to\s+(?:make|build|develop|create|automate|integrate)\b", search_query.lower())
-            or has_any_word(search_query, ("automation", "workflow", "crm", "erp", "dashboard", "portal", "integration", "chatbot", "whatsapp", "meta"))
+            re.search(
+                r"\b(?:i|we)\s+(?:want|need|would\s+like|are\s+looking)\s+(?:to\s+)?(?:make|build|develop|create|design|automate|integrate|connect|sync|setup|set\s+up|launch|upgrade|redesign|fix|optimize)\b"
+                r"|\b(?:looking\s+for|can\s+you\s+(?:make|build|develop|create|integrate|automate|connect|sync|setup|design))\b",
+                search_query.lower(),
+            )
+            or has_any_word(
+                search_query,
+                (
+                    "automation", "workflow", "crm", "erp", "dashboard", "portal", "integration",
+                    "integrate", "api", "webhook", "chatbot", "whatsapp", "meta", "shopify",
+                    "woocommerce", "wordpress", "laravel", "react", "flutter", "android", "ios",
+                    "saas", "booking", "inventory", "billing", "payment gateway", "razorpay",
+                    "stripe", "zoho", "hubspot", "salesforce", "tally", "admin panel", "cms",
+                ),
+            )
         )
         in_company_scope_here = is_project_inquiry or (
             has_any_word(
@@ -1742,7 +1755,11 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
         )
     else:
         in_company_scope = bool(
-            re.search(r"\b(?:i|we)\s+(?:want|need|would\s+like)\s+to\s+(?:make|build|develop|create|automate|integrate)\b", search_query.lower())
+            re.search(
+                r"\b(?:i|we)\s+(?:want|need|would\s+like|are\s+looking)\s+(?:to\s+)?(?:make|build|develop|create|design|automate|integrate|connect|sync|setup|set\s+up|launch|upgrade|redesign|fix|optimize)\b"
+                r"|\b(?:looking\s+for|can\s+you\s+(?:make|build|develop|create|integrate|automate|connect|sync|setup|design))\b",
+                search_query.lower(),
+            )
         ) or has_any_word(
             search_query,
             (
@@ -1751,7 +1768,11 @@ def build_rag_messages_with_sources(messages: list[dict[str, Any]]) -> tuple[lis
                 "me", "my", "i", "contact", "office", "offices", "branch", "branches", "ceo", "founder",
                 "team", "hr", "job", "career", "payment", "price", "pricing", "cost", "quote", "quotation",
                 "social", "timing", "timings", "hours", "saturday", "sunday", "open",
-                "automation", "workflow", "crm", "erp", "dashboard", "portal", "integration", "chatbot", "whatsapp", "meta",
+                "automation", "workflow", "crm", "erp", "dashboard", "portal", "integration",
+                "integrate", "api", "webhook", "chatbot", "whatsapp", "meta", "shopify",
+                "woocommerce", "wordpress", "laravel", "react", "flutter", "android", "ios",
+                "saas", "booking", "inventory", "billing", "payment gateway", "razorpay",
+                "stripe", "zoho", "hubspot", "salesforce", "tally", "admin panel", "cms",
             ),
         )
         if not in_company_scope:
