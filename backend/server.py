@@ -697,7 +697,7 @@ HINGLISH_REPLACEMENTS = [
     (r"\b(bande|staff)\b", "employees team"),
     (r"\blog(?=\s+(?:hai|hain|ke|ka|ki|ko|se|me|mein|kaam|kaun|kitne|kitna|kab|kahan)\b)", "employees team"),
     (r"\b(anaa|aana|ana|aanaa)\b", "join career visit office"),
-    (r"\b(mujhe|muze|mjhe)\b", "i want"),
+    (r"\b(mujhe|muze|mjhe|mughe)\b", "i want"),
     (r"\b(bss|bas)\b", "only"),
     (r"\b(kaam)\b", "work services"),
     (r"\b(chahiye|chahte)\b", "want need"),
@@ -779,11 +779,15 @@ def try_fast_project_response(messages: list[dict[str, Any]]) -> str | None:
     # Do not hijack location/contact/process/hiring/official-website questions as project lists
     # Note: allow "how many" (e.g. "kitne project banaye hai"), only skip "how" when not "how many"
     is_how_many = "how many" in user_query
-    if has_any_word(user_query, ("where", "location", "address", "office", "contact", "develop", "build", "price", "cost", "payment", "official", "crash", "crashing", "bug", "bugs", "error", "errors", "fix", "issue", "issues", "problem", "broken", "repair", "support", "blockchain", "ai", "ml", "react", "flutter", "shopify", "laravel", "python", "java", "node", "angular")) or (
-        has_any_word(user_query, ("how",)) and not is_how_many
-    ) or (
-        has_any_word(user_query, ("do you", "can you"))
-        and not has_any_word(user_query, ("all", "list", "show", "portfolio", "eportfolio", "link", "links"))
+    has_explicit_portfolio = has_any_word(user_query, ("portfolio", "eportfolio", "list", "show", "display", "examples", "sample"))
+    if (
+        has_any_word(user_query, ("where", "location", "address", "office", "contact", "price", "cost", "payment", "official", "crash", "crashing", "bug", "bugs", "error", "errors", "fix", "issue", "issues", "problem", "broken", "repair", "support", "blockchain", "ai", "ml", "react", "flutter", "shopify", "laravel", "python", "java", "node", "angular"))
+        or (has_any_word(user_query, ("develop", "build")) and not (has_explicit_portfolio and (matched_tech or matched_cat)))
+        or (has_any_word(user_query, ("how",)) and not is_how_many)
+        or (
+            has_any_word(user_query, ("do you", "can you"))
+            and not has_any_word(user_query, ("all", "list", "show", "portfolio", "eportfolio", "link", "links"))
+        )
     ):
         return None
 
@@ -1248,6 +1252,22 @@ def try_fast_identity_response(messages: list[dict[str, Any]]) -> str | None:
         return (
             f"I am the official AI Assistant of **{company_name}** (IT, Web & Mobile App Development). "
             "I can help you with our services, projects, leadership, office locations, and contact details. How can I assist you?"
+        )
+
+    # Deterministic out-of-scope guard for coding/homework/creative generation (English + Hinglish)
+    asks_code_gen = bool(
+        re.search(
+            r"\b(?:write|generate|give|create|make|build|solve|calculate|debug|likh|likho|dedo|banao)\b[^.?!]{0,50}\b(?:python|java|javascript|c\+\+|sql|html|css|code|program|script|algorithm|essay|poem|story|joke)\b"
+            r"|\b(?:python|java|javascript|c\+\+|sql|code|program|script|algorithm)\b[^.?!]{0,40}\b(?:likh|likho|write|generate|dedo|de\s+do|banao|bana\s+do)\b",
+            user_query,
+        )
+    ) and not has_any_word(user_query, ("opti", "matrix", "optimatrix", "project", "projects", "portfolio", "service", "services", "quotation", "hire"))
+    if asks_code_gen:
+        official_email = facts.get("official_email", "info@optimatrix.in")
+        return (
+            f"I am the official AI Assistant of **{company_name}**. "
+            f"I can only answer questions about **{company_name}** (services, projects, leadership, offices, and contact) and cannot write general code or answer external topics.\n\n"
+            f"Feel free to ask about our services or reach out to **{official_email}**!"
         )
 
     return None
