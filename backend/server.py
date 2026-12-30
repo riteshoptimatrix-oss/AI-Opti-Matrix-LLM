@@ -915,8 +915,17 @@ def try_fast_faq_response(messages: list[dict[str, Any]]) -> str | None:
             lines.append(f"- 📧 **Email:** {official_email}")
             sections.append("\n".join(lines))
         else:
+            other_city = next(
+                (c for c in ("dubai", "uae", "london", "uk", "canada", "australia", "delhi", "mumbai", "pune", "bangalore", "bengaluru", "surat", "rajkot", "vadodara", "baroda", "hyderabad", "chennai", "kolkata", "singapore", "germany") if has_any_word(user_query, (c,))),
+                None,
+            )
+            intro = (
+                f"No, **{company_name}** does not currently have an office in **{other_city.title()}**. Here are our official office locations & contact details 📍📞\n"
+                if other_city
+                else f"Here are the official **{company_name}** office locations & contact details 📍📞\n"
+            )
             lines = [
-                f"Here are the official **{company_name}** office locations & contact details 📍📞\n",
+                intro,
                 f"- 📧 **Email:** {official_email}",
                 f"- 💼 **Sales Inquiries:** {sales_phone}",
                 f"- 🤝 **HR / Job Inquiries:** {hr_phone}\n",
@@ -1111,6 +1120,36 @@ def try_fast_unavailable_fact_response(messages: list[dict[str, Any]]) -> str | 
         f"Exact office timings and holiday schedules for **{company_name}** are not listed in my records. 😊\n\n"
         f"For current office hours or to schedule a visit/call, please contact us directly:\n"
         f"- 📧 **Email:** {official_email}\n"
+        f"- 📞 **Head Office (Ahmedabad):** {head_phone}"
+    )
+
+
+def try_fast_support_response(messages: list[dict[str, Any]]) -> str | None:
+    """Handle app/website bug-fix and crash support queries with Opti Matrix contact info."""
+    user_query = ""
+    for m in reversed(messages):
+        if m.get("role") == "user":
+            user_query = normalize_hinglish(str(m.get("content", ""))).lower().strip()
+            break
+
+    if not user_query:
+        return None
+
+    asks_fix = has_any_word(user_query, ("crash", "crashing", "bug", "bugs", "error", "errors", "fix", "repair"))
+    asks_product = has_any_word(user_query, ("app", "apps", "mobile", "website", "site", "software"))
+    if not (asks_fix and asks_product):
+        return None
+
+    facts = FACTS.get()
+    company_name = facts.get("company_name", "Opti Matrix Solutions")
+    official_email = facts.get("official_email", "info@optimatrix.in")
+    sales_phone = facts.get("sales_phone", "+91 75750 58824")
+    head_phone = facts.get("head_office_phone", "+91 81283 61116")
+    return (
+        f"Yes, **{company_name}** provides web & mobile app development, maintenance, and bug-fixing services! 🛠️\n\n"
+        f"Please share your app/website issue with our team so we can review and assist you:\n"
+        f"- 📧 **Email:** {official_email}\n"
+        f"- 💼 **Sales & Project Inquiries:** {sales_phone}\n"
         f"- 📞 **Head Office (Ahmedabad):** {head_phone}"
     )
 
@@ -1681,6 +1720,12 @@ class RagHandler(BaseHTTPRequestHandler):
         if unavailable_text is not None:
             self._send_fast_response(unavailable_text, model_name, stream)
             self._log_request(request_id, "unavailable_fact", [], start_time, None)
+            return
+
+        support_text = try_fast_support_response(messages)
+        if support_text is not None:
+            self._send_fast_response(support_text, model_name, stream)
+            self._log_request(request_id, "support", [], start_time, None)
             return
 
         identity_text = try_fast_identity_response(messages)
