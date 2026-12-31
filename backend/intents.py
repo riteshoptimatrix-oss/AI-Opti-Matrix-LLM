@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -21,15 +22,82 @@ SESSION_LOCK = threading.Lock()
 SESSION_MEMORY: dict[str, dict[str, dict[str, Any]]] = {}
 
 
-def _sanitize_messages_list(raw_msgs: Any) -> list[dict[str, str]]:
+def _sanitize_messages_list(raw_msgs: Any) -> list[dict[str, Any]]:
     if not isinstance(raw_msgs, list):
         return []
-    cleaned = [
-        {"role": str(m.get("role", "user")), "content": str(m.get("content", ""))}
-        for m in raw_msgs
-        if isinstance(m, dict) and m.get("role") in {"user", "assistant"}
-    ]
+    cleaned: list[dict[str, Any]] = []
+    for m in raw_msgs:
+        if not isinstance(m, dict) or m.get("role") not in {"user", "assistant"}:
+            continue
+        item: dict[str, Any] = {
+            "role": str(m.get("role", "user")),
+            "content": str(m.get("content", "")),
+        }
+        msg_id = m.get("id") or m.get("message_id")
+        if msg_id is not None and str(msg_id).strip():
+            item["id"] = str(msg_id).strip()
+        ts = m.get("timestamp") if m.get("timestamp") is not None else m.get("ts")
+        if ts is not None:
+            item["timestamp"] = ts
+        cleaned.append(item)
     return cleaned[-cfg.MAX_MESSAGES_PER_SESSION :]
+
+
+def _message_stable_key(msg: dict[str, Any]) -> str:
+    msg_id = msg.get("id")
+    if msg_id:
+        return f"id:{msg_id}"
+    role = str(msg.get("role", ""))
+    ts = str(msg.get("timestamp", ""))
+    content_hash = hashlib.sha256(str(msg.get("content", "")).encode("utf-8")).hexdigest()[:16]
+    return f"h:{role}:{ts}:{content_hash}"
+
+
+def _merge_messages(
+    existing_msgs: list[dict[str, Any]],
+    incoming_msgs: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Merge incoming messages into existing without shrinking or losing fuller content."""
+    if not existing_msgs:
+        return list(incoming_msgs)[-cfg.MAX_MESSAGES_PER_SESSION :]
+    if not incoming_msgs:
+        return list(existing_msgs)[-cfg.MAX_MESSAGES_PER_SESSION :]
+
+    merged = [dict(m) for m in existing_msgs]
+    key_to_idx: dict[str, int] = {_message_stable_key(m): i for i, m in enumerate(merged)}
+
+    for inc in incoming_msgs:
+        key = _message_stable_key(inc)
+        inc_content = str(inc.get("content", ""))
+        inc_role = str(inc.get("role", ""))
+
+        if key in key_to_idx:
+            idx = key_to_idx[key]
+            if len(inc_content) > len(str(merged[idx].get("content", ""))):
+                merged[idx] = dict(inc)
+            continue
+
+        # Handle truncated payloads (e.g., 300-char background sync vs 400+/1200-char stored msg)
+        # without duplicating or shrinking already-stored messages.
+        if not inc.get("id") and inc_content:
+            matched_idx: int | None = None
+            for i in range(len(merged) - 1, -1, -1):
+                if str(merged[i].get("role", "")) != inc_role:
+                    continue
+                ex_content = str(merged[i].get("content", ""))
+                if ex_content == inc_content or ex_content.startswith(inc_content) or inc_content.startswith(ex_content):
+                    matched_idx = i
+                    break
+            if matched_idx is not None:
+                if len(inc_content) > len(str(merged[matched_idx].get("content", ""))):
+                    merged[matched_idx] = dict(inc)
+                    key_to_idx[_message_stable_key(merged[matched_idx])] = matched_idx
+                continue
+
+        key_to_idx[key] = len(merged)
+        merged.append(dict(inc))
+
+    return merged[-cfg.MAX_MESSAGES_PER_SESSION :]
 
 
 def update_session_memory(
@@ -38,11 +106,12 @@ def update_session_memory(
     messages: list[dict[str, Any]],
     sessions: list[dict[str, Any]] | None,
 ) -> list[dict[str, Any]]:
-    """Sync and isolate per-client session history with LRU eviction at MAX_SESSIONS."""
+    """Sync and merge per-client session history with LRU eviction at MAX_SESSIONS."""
     if not client_id:
         return []
 
     namespace = str(client_id)
+    now_ms = int(time.time() * 1000)
     with SESSION_LOCK:
         ns_store = SESSION_MEMORY.setdefault(namespace, {})
         if isinstance(sessions, list):
@@ -50,24 +119,32 @@ def update_session_memory(
                 if not isinstance(s, dict):
                     continue
                 sid = str(s.get("id") or f"session-{idx + 1}")
+                existing = ns_store.get(sid, {})
+                existing_msgs = existing.get("messages", [])
+                incoming_msgs = _sanitize_messages_list(s.get("messages"))
+                raw_updated = s.get("updated")
+                incoming_updated = int(raw_updated) if raw_updated is not None else now_ms
                 ns_store[sid] = {
                     "id": sid,
-                    "title": str(s.get("title") or "Untitled"),
-                    "updated": int(s.get("updated") or 0),
-                    "messages": _sanitize_messages_list(s.get("messages")),
+                    "title": str(s.get("title") or existing.get("title") or "Untitled"),
+                    "updated": max(int(existing.get("updated") or 0), incoming_updated),
+                    "messages": _merge_messages(existing_msgs, incoming_msgs),
                 }
         if chat_id and messages:
             cid = str(chat_id)
             existing = ns_store.get(cid, {})
+            existing_msgs = existing.get("messages", [])
+            incoming_msgs = _sanitize_messages_list(messages)
+            merged_msgs = _merge_messages(existing_msgs, incoming_msgs)
             first_user = next(
-                (str(m.get("content", "")) for m in messages if isinstance(m, dict) and m.get("role") == "user"),
+                (str(m.get("content", "")) for m in merged_msgs if isinstance(m, dict) and m.get("role") == "user"),
                 "New chat",
             )
             ns_store[cid] = {
                 "id": cid,
                 "title": existing.get("title") or first_user[:40],
-                "updated": existing.get("updated") or int(time.time() * 1000),
-                "messages": _sanitize_messages_list(messages),
+                "updated": max(int(existing.get("updated") or 0), now_ms),
+                "messages": merged_msgs,
             }
         if len(ns_store) > cfg.MAX_SESSIONS:
             by_lru = sorted(ns_store.items(), key=lambda kv: kv[1].get("updated", 0))

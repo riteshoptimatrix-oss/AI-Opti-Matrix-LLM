@@ -233,6 +233,66 @@ class RagBackendTests(unittest.TestCase):
         self.assertEqual(len(capped), rb.MAX_SESSIONS)
         self.assertEqual(capped[0]["id"], "s10")
 
+    def test_phase1_non_lossy_merge_and_updated_refresh(self) -> None:
+        with rb.SESSION_LOCK:
+            rb.SESSION_MEMORY.clear()
+
+        full_10 = [
+            {
+                "role": "user" if i % 2 == 0 else "assistant",
+                "content": f"Message {i + 1}: " + ("detail " * 60),
+            }
+            for i in range(10)
+        ]
+        rb.update_session_memory("client-merge", "chat-1", full_10, None)
+        t_initial = rb.SESSION_MEMORY["client-merge"]["chat-1"]["updated"]
+
+        # 1. Background session sync repeated 5 times with truncated 8 msgs x 300 chars
+        #    must not shrink, truncate, or create duplicates
+        trunc_8 = [{"role": m["role"], "content": m["content"][:300]} for m in full_10[-8:]]
+        for _ in range(5):
+            rb.update_session_memory(
+                "client-merge",
+                "chat-2",
+                [{"role": "user", "content": "Hello"}],
+                [{"id": "chat-1", "title": "Chat 1", "updated": 1, "messages": trunc_8}],
+            )
+        stored_c1 = rb.SESSION_MEMORY["client-merge"]["chat-1"]["messages"]
+        self.assertEqual(len(stored_c1), 10)
+        self.assertEqual(stored_c1[0]["content"], full_10[0]["content"])
+        self.assertEqual(stored_c1[2]["content"], full_10[2]["content"])
+
+        # 2. Active chat_id with shorter incoming payload must not shrink stored messages
+        shorter_4 = full_10[-4:] + [{"role": "user", "content": "Message 11: new turn"}]
+        with patch("intents.time.time", return_value=(t_initial / 1000.0) + 5.0):
+            rb.update_session_memory("client-merge", "chat-1", shorter_4, None)
+        stored_c1_after = rb.SESSION_MEMORY["client-merge"]["chat-1"]["messages"]
+        self.assertEqual(len(stored_c1_after), 11)
+        self.assertEqual(stored_c1_after[0]["content"], full_10[0]["content"])
+        self.assertEqual(stored_c1_after[-1]["content"], "Message 11: new turn")
+
+        # 3. "updated" refreshes on sync
+        t_after = rb.SESSION_MEMORY["client-merge"]["chat-1"]["updated"]
+        self.assertGreater(t_after, t_initial)
+
+        # 4. Stable-key merge by message id keeps fuller content
+        rb.update_session_memory(
+            "client-merge",
+            "chat-id-test",
+            [{"id": "m1", "role": "user", "content": "Full long message content"}],
+            None,
+        )
+        rb.update_session_memory(
+            "client-merge",
+            "chat-id-test",
+            [{"id": "m1", "role": "user", "content": "Full"}],
+            None,
+        )
+        self.assertEqual(
+            rb.SESSION_MEMORY["client-merge"]["chat-id-test"]["messages"][0]["content"],
+            "Full long message content",
+        )
+
     def test_cache_key_changes_when_index_version_changes(self) -> None:
         v1 = self.idx.version
         payload = {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
