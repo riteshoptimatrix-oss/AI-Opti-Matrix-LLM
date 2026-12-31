@@ -50,6 +50,7 @@ HINGLISH_REPLACEMENTS = [
     (r"\b(dete\s+ho|deta\s+hai|krte\s+ho|karte\s+ho|karwate\s+ho|banate\s+ho)\b", "do you provide offer"),
     (r"\b(kru|karu|karun|karen|kare|karo|krte|karte|karta)\b", "do"),
     (r"\b(ke\s+sath|ke\s+saath)\b", "with"),
+    (r"\b(iska|iski|iske)\b", "its"),
     (r"\b(connect|baat|milna|sampark)\b", "contact connect"),
     (r"\b(bande|staff)\b", "employees team"),
     (r"\blog(?=\s+(?:hai|hain|ke|ka|ki|ko|se|me|mein|kaam|kaun|kitne|kitna|kab|kahan)\b)", "employees team"),

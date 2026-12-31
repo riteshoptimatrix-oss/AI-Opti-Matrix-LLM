@@ -84,22 +84,41 @@ def _extract_user_name(
     del ordered_sessions
     non_names = {
         "looking", "interested", "here", "asking", "from", "not", "sure", "new",
-        "good", "fine", "ok", "okay", "who", "a", "an", "the", "owner", "ceo",
-        "founder", "boss", "opti", "matrix", "optimatrix", "vishal", "bot", "ai", "assistant",
+        "good", "fine", "ok", "okay", "who", "what", "why", "how", "where", "when",
+        "a", "an", "the", "owner", "ceo", "founder", "boss", "opti", "matrix",
+        "optimatrix", "vishal", "bot", "ai", "assistant", "no", "yes", "yeah",
+        "nope", "nah", "hi", "hello", "hey", "hii", "thanks", "thank", "nothing",
+        "never", "skip", "later", "unknown", "services", "projects", "contact",
     }
     pattern = re.compile(
         r"\b(?:i\s*'?m|i\s+am|my\s+name\s+is|mera\s+naam)\s+([a-zA-Z]{2,20}(?:\s+[a-zA-Z]{2,20})?)",
         flags=re.IGNORECASE,
     )
+    bare_name_re = re.compile(r"^\s*([a-zA-Z]{2,20}(?:\s+[a-zA-Z]{2,20})?)\s*[.!]*$")
     found = ""
-    for m in messages:
+    for idx, m in enumerate(messages):
         if m.get("role") != "user":
             continue
-        nm = pattern.search(str(m.get("content", "")))
+        content = str(m.get("content", "")).strip()
+        nm = pattern.search(content)
         if nm:
             words = [w for w in nm.group(1).strip().split() if w.lower() not in non_names]
             if words:
                 found = " ".join(w.capitalize() for w in words[:2])
+            continue
+
+        if idx > 0 and messages[idx - 1].get("role") == "assistant":
+            prev_assistant = str(messages[idx - 1].get("content", "")).lower()
+            asked_intro = any(
+                k in prev_assistant
+                for k in ("introduce yourself", "your name", "know your name", "what is your name", "tell me your name")
+            )
+            if asked_intro:
+                bm = bare_name_re.match(content)
+                if bm:
+                    words = [w for w in bm.group(1).strip().split() if w.lower() not in non_names]
+                    if words and len(words) == len(bm.group(1).strip().split()):
+                        found = " ".join(w.capitalize() for w in words[:2])
     return found
 
 
@@ -1096,11 +1115,23 @@ def build_rag_messages_with_sources(
             if cfg.has_any_word(search_query, ("price", "pricing", "cost", "quote", "quotation", "estimate", "budget", "charges", "fees", "rate", "rates"))
             else ""
         )
-        website_note = (
-            "Include https://www.optimatrix.in/ in your reply. "
-            if cfg.has_any_word(search_query, ("website", "site", "url", "domain")) and not cfg.has_any_word(search_query, ("project", "projects", "portfolio"))
-            else ""
+        asks_own_website = (
+            cfg.has_any_word(search_query, ("website", "site", "url", "domain"))
+            and cfg.has_any_word(search_query, ("opti", "matrix", "optimatrix", "official", "your", "company"))
+            and not any(h["source"] == "Website Projects.json" for h in hits)
         )
+        asks_project_url = cfg.has_any_word(search_query, ("website", "site", "url", "link", "links")) and any(
+            h["source"] == "Website Projects.json" for h in hits
+        )
+        website_note = ""
+        if asks_project_url:
+            proj_urls = re.findall(r"Link:\s*(https?://[^\s|]+)", context_blocks)
+            if proj_urls:
+                website_note = f"IMPORTANT: Include the exact project website URL {proj_urls[0]} in your reply. "
+            else:
+                website_note = "Include the exact website URL from Company Data in your reply. "
+        elif asks_own_website and not cfg.has_any_word(search_query, ("project", "projects", "portfolio")):
+            website_note = "Include https://www.optimatrix.in/ in your reply. "
         system_prompt = (
             f"You are Opti Matrix AI, the official AI Assistant of {company_name} (IT, Web & Mobile App Development). "
             "Be warm, clear, and concise—answer ONLY what the user asked in 2-5 short sentences or clean bullet points without adding unrelated departments or extra info. "

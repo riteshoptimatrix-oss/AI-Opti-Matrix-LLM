@@ -152,6 +152,31 @@ class RagBackendTests(unittest.TestCase):
         self.assertEqual(msgs[2]["content"], convo[1]["content"])
         self.assertEqual(msgs[3]["content"], convo[2]["content"])
 
+    def test_project_url_followup_instructs_exact_project_link(self) -> None:
+        (self.data_dir / "Website Projects.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "project_name": "TRP Global",
+                        "project_site": "https://www.trpglobal.in/",
+                        "project_category": "Corporate Website",
+                        "programming_language": "PHP",
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        self.idx.ensure_fresh(background_dense=False)
+        convo = [
+            {"role": "user", "content": "ye TRP Global ke baare me batao"},
+            {"role": "assistant", "content": "TRP Global is a corporate website built by Opti Matrix using PHP."},
+            {"role": "user", "content": "ok website do iski"},
+        ]
+        with patch.object(rb.rag, "INDEX", self.idx):
+            msgs = rb.build_rag_messages(convo)
+        self.assertIn("https://www.trpglobal.in/", msgs[0]["content"])
+        self.assertNotIn("Include https://www.optimatrix.in/ in your reply", msgs[0]["content"])
+
     def test_identity_handles_bot_name_typos(self) -> None:
         for q in ("what is you name", "what is your name", "whats ur name", "who r u"):
             msgs = rb.build_identity_or_smalltalk_messages([{"role": "user", "content": q}])
@@ -181,6 +206,16 @@ class RagBackendTests(unittest.TestCase):
         self.assertIsNotNone(known_msgs)
         self.assertEqual(known_msgs[1]["content"], "what is my name")
         self.assertIn("Ritesh", known_msgs[0]["content"])
+
+        bare_intro_msgs = rb.build_identity_or_smalltalk_messages([
+            {"role": "user", "content": "what is my name"},
+            {"role": "assistant", "content": "I'm not familiar with your name yet. Could you please introduce yourself?"},
+            {"role": "user", "content": "nikhil"},
+            {"role": "assistant", "content": "Nikhil, welcome! I'm Opti Matrix AI."},
+            {"role": "user", "content": "what is my name"},
+        ])
+        self.assertIsNotNone(bare_intro_msgs)
+        self.assertIn("Nikhil", bare_intro_msgs[0]["content"])
 
     def test_session_memory_isolation_and_caps(self) -> None:
         with rb.SESSION_LOCK:
