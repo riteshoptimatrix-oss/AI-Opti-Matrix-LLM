@@ -1,16 +1,36 @@
 import hashlib
-import http.client
 import json
 import sys
 import tempfile
-import threading
 import unittest
-from http.server import ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
+
+from fastapi.testclient import TestClient
+import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 import server as rb  # noqa: E402
+
+
+class _FakeHttpxStreamResponse:
+    def __init__(self, status_code: int = 200, lines: list[str] | None = None, json_body: dict | None = None) -> None:
+        self.status_code = status_code
+        self._lines = lines or []
+        self._json_body = json_body or {}
+        self.headers = {"content-type": "text/event-stream" if lines is not None else "application/json"}
+        self.closed = False
+
+    @property
+    def content(self) -> bytes:
+        return json.dumps(self._json_body).encode("utf-8")
+
+    async def aiter_lines(self):
+        for line in self._lines:
+            yield line
+
+    async def aclose(self) -> None:
+        self.closed = True
 
 
 class RagBackendTests(unittest.TestCase):
@@ -34,7 +54,19 @@ class RagBackendTests(unittest.TestCase):
                         "project_site": "https://www.atalhospitality.com/",
                         "project_category": "Travel and Tourism",
                         "programming_language": "PHP",
-                    }
+                    },
+                    {
+                        "project_name": "Kutch Buisness Forum",
+                        "project_site": "https://www.kutchbusinessforum.in/",
+                        "project_category": "Corporate Website",
+                        "programming_language": "HTML5",
+                    },
+                    {
+                        "project_name": "Azon Live",
+                        "project_site": "https://azonlive.com/",
+                        "project_category": "eCommerce Website",
+                        "programming_language": "WordPress",
+                    },
                 ]
             ),
             encoding="utf-8",
@@ -43,10 +75,14 @@ class RagBackendTests(unittest.TestCase):
             json.dumps({"owner": ["ceo", "founder", "vishal"]}),
             encoding="utf-8",
         )
+        self.dense_patch = patch.object(rb, "ENABLE_DENSE_EMBEDDINGS", False)
+        self.dense_patch.start()
         self.idx = rb.CompanyIndex(self.data_dir)
-        self.idx.ensure_fresh()
+        self.idx.ensure_fresh(background_dense=False)
+        self.facts = rb.FactsStore(self.data_dir)
 
     def tearDown(self) -> None:
+        self.dense_patch.stop()
         self.tmp.cleanup()
 
     def test_tokenizer_and_stemmer(self) -> None:
@@ -56,15 +92,20 @@ class RagBackendTests(unittest.TestCase):
         toks = rb.tokenize("The branches and companies are in Ahmedabad")
         self.assertEqual(toks, ["branch", "company", "ahmedabad"])
 
+    def test_chunker_repairs_broken_urls_and_preserves_lines(self) -> None:
+        raw = "WordPress websites:\n\n  Azon Live (https                 : //azonlive.com/)\n  Test (http   : //example.com/)"
+        chunks = rb.chunk_text(raw, "Project Showcase.txt")
+        joined = "\n".join(c["text"] for c in chunks)
+        self.assertIn("https://azonlive.com/", joined)
+        self.assertIn("http://example.com/", joined)
+
     def test_bm25_search_relevance_and_empty_for_nonsense(self) -> None:
         self.assertEqual(self.idx.search("xyzzyqwertyplugh"), [])
         hits = self.idx.search("Vishal Shah CEO")
         self.assertTrue(len(hits) > 0)
         self.assertEqual(hits[0]["source"], "Leadership.txt")
-        # JSON project is indexed as a single self-contained chunk
         proj_hits = self.idx.search("Atal Hospitality")
         self.assertTrue(any("https://www.atalhospitality.com/" in h["text"] for h in proj_hits))
-        # Aliases from aliases.json work
         alias_hits = self.idx.search("owner")
         self.assertTrue(any(h["source"] == "Leadership.txt" for h in alias_hits))
 
@@ -94,7 +135,7 @@ class RagBackendTests(unittest.TestCase):
             "Opti Matrix Solutions builds Flutter mobile apps and milestone-based payment terms.",
             encoding="utf-8",
         )
-        self.idx.ensure_fresh()
+        self.idx.ensure_fresh(background_dense=False)
         convo = [
             {"role": "user", "content": "I want to build a Flutter e-commerce app with Razorpay."},
             {"role": "assistant", "content": "We can definitely build a Flutter e-commerce app with Razorpay integration."},
@@ -102,7 +143,6 @@ class RagBackendTests(unittest.TestCase):
         ]
         with patch.object(rb, "INDEX", self.idx):
             msgs = rb.build_rag_messages(convo)
-        # System prompt + all 3 conversation turns must be preserved
         self.assertEqual(len(msgs), 4)
         self.assertEqual(msgs[1]["content"], convo[0]["content"])
         self.assertEqual(msgs[2]["content"], convo[1]["content"])
@@ -149,7 +189,6 @@ class RagBackendTests(unittest.TestCase):
         self.assertEqual([s["title"] for s in ord_b], ["Secret B"])
         self.assertEqual(rb.update_session_memory(None, "c1", [{"role": "user", "content": "x"}], s_a), [])
 
-        # Verify 50-session cap
         many = [{"id": f"s{i}", "title": f"T{i}", "updated": i, "messages": []} for i in range(60)]
         capped = rb.update_session_memory("client-cap", None, [], many)
         self.assertEqual(len(capped), rb.MAX_SESSIONS)
@@ -160,137 +199,132 @@ class RagBackendTests(unittest.TestCase):
         payload = {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
         k1 = hashlib.sha256(json.dumps({"version": v1, "payload": payload}, sort_keys=True).encode()).hexdigest()
         (self.data_dir / "Extra.txt").write_text("New company info", encoding="utf-8")
-        self.idx.ensure_fresh()
+        self.idx.ensure_fresh(background_dense=False)
         v2 = self.idx.version
         k2 = hashlib.sha256(json.dumps({"version": v2, "payload": payload}, sort_keys=True).encode()).hexdigest()
         self.assertNotEqual(v1, v2)
         self.assertNotEqual(k1, k2)
 
-    def test_http_endpoints_limits_and_fast_paths_without_upstream(self) -> None:
-        srv = ThreadingHTTPServer(("127.0.0.1", 0), rb.RagHandler)
-        port = srv.server_address[1]
-        t = threading.Thread(target=srv.serve_forever, daemon=True)
-        t.start()
-        try:
-            # 1. GET /v1/models
-            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-            conn.request("GET", "/v1/models")
-            r = conn.getresponse()
-            self.assertEqual(r.status, 200)
-            models_data = json.loads(r.read().decode("utf-8"))
-            self.assertEqual(models_data["data"][0]["id"], rb.DEFAULT_MODEL)
-            conn.close()
+    def test_think_tag_stream_filter(self) -> None:
+        filt = rb.ThinkTagStreamFilter()
+        out = "".join(
+            [
+                filt.feed("<thi"),
+                filt.feed("nk>secret reasoning</thi"),
+                filt.feed("nk>\n\nHello "),
+                filt.feed("world!"),
+                filt.flush(),
+            ]
+        )
+        self.assertEqual(out, "Hello world!")
 
-            # 2. GET /health with llama down
-            with patch("urllib.request.urlopen", side_effect=OSError("down")):
-                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-                conn.request("GET", "/health")
-                r = conn.getresponse()
-                self.assertEqual(r.status, 200)
-                health = json.loads(r.read().decode("utf-8"))
-                self.assertEqual(health["llama"], "down")
-                conn.close()
+        filt2 = rb.ThinkTagStreamFilter()
+        self.assertEqual(filt2.feed("2 < 5 is true") + filt2.flush(), "2 < 5 is true")
 
-            # 3. 413 for > MAX_BODY_BYTES
-            with patch.object(rb, "MAX_BODY_BYTES", 64 * 1024):
-                big_body = json.dumps({"messages": [{"role": "user", "content": "a" * (65 * 1024)}]})
-                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-                conn.request("POST", "/v1/chat/completions", body=big_body, headers={"Content-Type": "application/json"})
-                r = conn.getresponse()
-                r.read()
-                self.assertEqual(r.status, 413)
-                conn.close()
-
-            # 4. 400 for invalid JSON & non-list messages
-            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-            conn.request("POST", "/v1/chat/completions", body="{bad json", headers={"Content-Type": "application/json"})
-            r = conn.getresponse()
-            r.read()
-            self.assertEqual(r.status, 400)
-            conn.close()
-
-            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-            conn.request("POST", "/v1/chat/completions", body=json.dumps({"messages": "not-a-list"}), headers={"Content-Type": "application/json"})
-            r = conn.getresponse()
-            r.read()
-            self.assertEqual(r.status, 400)
-            conn.close()
-
-            # 5. FAQ (when ENABLE_FAQ_FAST_PATH=True) & Project fast paths without calling llama-server
-            with patch("urllib.request.urlopen", side_effect=AssertionError("Should not call llama-server")):
-                with patch.object(rb, "ENABLE_FAQ_FAST_PATH", True):
-                    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-                    conn.request(
-                        "POST",
-                        "/v1/chat/completions",
-                        body=json.dumps({"messages": [{"role": "user", "content": "who is the CEO?"}], "stream": False}),
-                        headers={"Content-Type": "application/json"},
-                    )
-                    r = conn.getresponse()
-                    self.assertEqual(r.status, 200)
-                    data = json.loads(r.read().decode("utf-8"))
-                    self.assertIn("Vishal Shah", data["choices"][0]["message"]["content"])
-                    conn.close()
-
-                with patch.object(rb, "ENABLE_PROJECT_FAST_PATH", True):
-                    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-                    conn.request(
-                        "POST",
-                        "/v1/chat/completions",
-                        body=json.dumps({"messages": [{"role": "user", "content": "PHP ke projects dikhao"}], "stream": False}),
-                        headers={"Content-Type": "application/json"},
-                    )
-                    r = conn.getresponse()
-                    self.assertEqual(r.status, 200)
-                    data = json.loads(r.read().decode("utf-8"))
-                    self.assertIn("Atal Hospitality", data["choices"][0]["message"]["content"])
-                    conn.close()
-
-            # 6. Hybrid project streaming (LLM intro + verified project list suffix, no fast-path bypass)
-            sse_mock = (
-                b'data: {"choices":[{"index":0,"delta":{"content":"Here are our WordPress projects:"},"finish_reason":null}]}\n\n'
-                b'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n'
-                b"data: [DONE]\n\n"
+    def test_multi_tech_project_filter(self) -> None:
+        with patch.object(rb, "INDEX", self.idx):
+            resp = rb.try_fast_project_response(
+                [{"role": "user", "content": "Show me PHP and HTML5 web projects built by Opti Matrix"}]
             )
+        self.assertIsNotNone(resp)
+        self.assertIn("Atal Hospitality", resp)
+        self.assertIn("Kutch Buisness Forum", resp)
+        self.assertNotIn("Azon Live", resp)
 
-            class _FakeResp:
-                status = 200
-                headers = {"Content-Type": "text/event-stream"}
+    def test_fastapi_endpoints_limits_fast_paths_and_streaming(self) -> None:
+        with patch.object(rb, "INDEX", self.idx):
+            with TestClient(rb.app) as client:
+                # 1. GET /v1/models
+                r = client.get("/v1/models")
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual(r.json()["data"][0]["id"], rb.DEFAULT_MODEL)
 
-                def __init__(self, raw: bytes) -> None:
-                    self._lines = raw.splitlines(keepends=True)
-                    self._i = 0
+                # 2. GET /health with llama down (non-blocking)
+                with patch.object(rb, "check_llama_health", new=AsyncMock(return_value="down")):
+                    r = client.get("/health")
+                    self.assertEqual(r.status_code, 200)
+                    health = r.json()
+                    self.assertEqual(health["status"], "ok")
+                    self.assertEqual(health["llama"], "down")
+                    self.assertEqual(health["files_indexed"], 3)
 
-                def readline(self) -> bytes:
-                    if self._i >= len(self._lines):
-                        return b""
-                    line = self._lines[self._i]
-                    self._i += 1
-                    return line
+                # 3. 413 for > MAX_BODY_BYTES (with CORS headers preserved)
+                with patch.object(rb, "MAX_BODY_BYTES", 64 * 1024):
+                    big_body = json.dumps({"messages": [{"role": "user", "content": "a" * (65 * 1024)}]})
+                    r = client.post(
+                        "/v1/chat/completions",
+                        content=big_body,
+                        headers={"Content-Type": "application/json", "Origin": "http://localhost"},
+                    )
+                    self.assertEqual(r.status_code, 413)
+                    self.assertEqual(r.headers.get("access-control-allow-origin"), "*")
 
-                def __enter__(self) -> "_FakeResp":
-                    return self
-
-                def __exit__(self, *args: object) -> None:
-                    return None
-
-            with patch("urllib.request.urlopen", return_value=_FakeResp(sse_mock)):
-                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-                conn.request(
-                    "POST",
+                # 4. 400 for invalid JSON & non-list messages
+                r = client.post(
                     "/v1/chat/completions",
-                    body=json.dumps({"messages": [{"role": "user", "content": "Show me WordPress websites developed by Opti Matrix"}], "stream": True}),
+                    content="{bad json",
                     headers={"Content-Type": "application/json"},
                 )
-                r = conn.getresponse()
-                self.assertEqual(r.status, 200)
-                stream_body = r.read().decode("utf-8")
-                self.assertIn("Here are our WordPress projects:", stream_body)
-                self.assertIn("Matching Website Projects", stream_body)
-                conn.close()
-        finally:
-            srv.shutdown()
-            srv.server_close()
+                self.assertEqual(r.status_code, 400)
+
+                r = client.post(
+                    "/v1/chat/completions",
+                    json={"messages": "not-a-list"},
+                )
+                self.assertEqual(r.status_code, 400)
+
+                # 5. FAQ & Project fast paths without calling upstream llama-server
+                with patch.object(rb, "_open_upstream", side_effect=AssertionError("Should not call llama-server")):
+                    with patch.object(rb, "ENABLE_FAQ_FAST_PATH", True):
+                        r = client.post(
+                            "/v1/chat/completions",
+                            json={"messages": [{"role": "user", "content": "who is the CEO?"}], "stream": False},
+                        )
+                        self.assertEqual(r.status_code, 200)
+                        self.assertIn("Vishal Shah", r.json()["choices"][0]["message"]["content"])
+
+                    with patch.object(rb, "ENABLE_PROJECT_FAST_PATH", True):
+                        r = client.post(
+                            "/v1/chat/completions",
+                            json={"messages": [{"role": "user", "content": "PHP ke projects dikhao"}], "stream": False},
+                        )
+                        self.assertEqual(r.status_code, 200)
+                        self.assertIn("Atal Hospitality", r.json()["choices"][0]["message"]["content"])
+
+                # 6. Hybrid project streaming + <think> stripping
+                sse_lines = [
+                    'data: {"choices":[{"index":0,"delta":{"content":"<think>check</think>Here are our WordPress projects:"},"finish_reason":null}]}',
+                    "",
+                    'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}',
+                    "",
+                    "data: [DONE]",
+                    "",
+                ]
+                fake_stream = _FakeHttpxStreamResponse(status_code=200, lines=sse_lines)
+                with patch.object(rb, "_open_upstream", new=AsyncMock(return_value=fake_stream)):
+                    r = client.post(
+                        "/v1/chat/completions",
+                        json={
+                            "messages": [{"role": "user", "content": "Show me WordPress websites developed by Opti Matrix"}],
+                            "stream": True,
+                        },
+                    )
+                    self.assertEqual(r.status_code, 200)
+                    body = r.text
+                    self.assertIn("Here are our WordPress projects:", body)
+                    self.assertNotIn("<think>", body)
+                    self.assertIn("Matching Website Projects", body)
+                    self.assertIn("Azon Live", body)
+                    self.assertTrue(fake_stream.closed)
+
+                # 7. Upstream unavailable -> clean 502 JSON
+                with patch.object(rb, "_open_upstream", new=AsyncMock(side_effect=httpx.ConnectError("refused"))):
+                    r = client.post(
+                        "/v1/chat/completions",
+                        json={"messages": [{"role": "user", "content": "What does Opti Matrix do?"}], "stream": False},
+                    )
+                    self.assertEqual(r.status_code, 502)
+                    self.assertIn("unavailable", r.json()["error"].lower())
 
 
 if __name__ == "__main__":
