@@ -33,6 +33,8 @@ COMPANY_DATA_DIR = (
     else BASE_DIR / "company_data"
 )
 DENSE_CACHE_PATH = BASE_DIR / "backend" / ".dense_cache.npz"
+MEMORY_DB_PATH = Path(os.environ.get("MEMORY_DB_PATH", str(BASE_DIR / "data" / "memory.db")))
+MEMORY_RETENTION_DAYS = max(1, int(os.environ.get("MEMORY_RETENTION_DAYS", "30")))
 
 LLAMA_CHAT_URL = os.environ.get("LLAMA_CHAT_URL", "http://127.0.0.1:1510/v1/chat/completions")
 DEFAULT_MODEL = os.environ.get("DEFAULT_MODEL", "Qwen_Qwen3-1.7B-Q4_K_M.gguf")

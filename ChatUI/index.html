@@ -1380,24 +1380,56 @@
             // ---------- Storage ----------
             const STORE_KEY = "chatui.v1";
             const THEME_KEY = "chatui.theme";
-            const CLIENT_KEY = "chatui.client_id";
-            function getClientId() {
-                try {
-                    let id = localStorage.getItem(CLIENT_KEY);
-                    if (!id) {
-                        id = "cli_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-                        localStorage.setItem(CLIENT_KEY, id);
-                    }
-                    return id;
-                } catch (_) {
-                    return "cli_" + Math.random().toString(36).slice(2, 10);
-                }
-            }
-            const CLIENT_ID = getClientId();
-            const API_URL =
+            const TOKEN_KEY = "chatui.client_token";
+            const API_BASE =
                 location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1"
-                    ? "http://localhost:2004/v1/chat/completions"
-                    : "/v1/chat/completions";
+                    ? "http://localhost:2004"
+                    : "";
+            const API_URL = API_BASE + "/v1/chat/completions";
+            const REGISTER_URL = API_BASE + "/v1/client/register";
+            const MEMORY_URL = API_BASE + "/v1/memory";
+            let clientTokenPromise = null;
+            function ensureClientToken(forceRefresh = false) {
+                try {
+                    localStorage.removeItem("chatui.client_id");
+                    if (forceRefresh) {
+                        localStorage.removeItem(TOKEN_KEY);
+                    } else {
+                        const existing = localStorage.getItem(TOKEN_KEY);
+                        if (existing) return Promise.resolve(existing);
+                    }
+                } catch (_) { }
+                if (!clientTokenPromise) {
+                    clientTokenPromise = fetch(REGISTER_URL, { method: "POST" })
+                        .then((r) => (r.ok ? r.json() : null))
+                        .then((d) => {
+                            const tok = d && d.client_token ? String(d.client_token) : "";
+                            if (tok) {
+                                try { localStorage.setItem(TOKEN_KEY, tok); } catch (_) { }
+                            }
+                            clientTokenPromise = null;
+                            return tok;
+                        })
+                        .catch(() => { clientTokenPromise = null; return ""; });
+                }
+                return clientTokenPromise;
+            }
+            async function fetchWithClientToken(url, options = {}) {
+                const token = await ensureClientToken(false);
+                const baseHeaders = options.headers || {};
+                const headers = token ? { ...baseHeaders, "X-Client-Token": token } : { ...baseHeaders };
+                let res = await fetch(url, { ...options, headers });
+                if (res.status === 401) {
+                    const freshToken = await ensureClientToken(true);
+                    if (freshToken) {
+                        res = await fetch(url, {
+                            ...options,
+                            headers: { ...baseHeaders, "X-Client-Token": freshToken },
+                        });
+                    }
+                }
+                return res;
+            }
             const MODEL_NAME = "Qwen_Qwen3-1.7B-Q4_K_M.gguf";
             const SUGGESTION_POOL = [
                 { title: "Company Overview", desc: "Tell me about Opti Matrix Solutions and its history" },
@@ -1665,6 +1697,9 @@
                 state.chats = state.chats.filter((c) => c.id !== id);
                 if (activeId === id) activeId = state.chats[0]?.id ?? null;
                 save(); renderSidebar(); renderMessages();
+                fetchWithClientToken(`${MEMORY_URL}/${encodeURIComponent(id)}`, {
+                    method: "DELETE",
+                }).catch(() => { });
             }
 
             function autoTitle(text) {
@@ -1781,13 +1816,12 @@
                     }));
 
                 try {
-                    const res = await fetch(API_URL, {
+                    const res = await fetchWithClientToken(API_URL, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
                             model: MODEL_NAME,
                             messages: compactHistory,
-                            client_id: CLIENT_ID,
                             chat_id: chat.id,
                             sessions,
                             stream: true,

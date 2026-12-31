@@ -15,11 +15,40 @@ import time
 from typing import Any
 
 import config as cfg
+import memory_db
 import rag
 
 
 SESSION_LOCK = threading.Lock()
 SESSION_MEMORY: dict[str, dict[str, dict[str, Any]]] = {}
+_DB_INITIALIZED = False
+
+
+def load_persisted_memory() -> None:
+    """Initialize SQLite DB, purge expired rows, and load persisted sessions into memory."""
+    global _DB_INITIALIZED
+    memory_db.init_db(cfg.MEMORY_DB_PATH)
+    loaded = memory_db.load_all_sessions(cfg.MEMORY_DB_PATH)
+    with SESSION_LOCK:
+        SESSION_MEMORY.clear()
+        SESSION_MEMORY.update(loaded)
+        _DB_INITIALIZED = True
+
+
+def clear_client_memory(client_key_hash: str) -> int:
+    """Remove all stored chats and messages for a client from RAM and SQLite."""
+    with SESSION_LOCK:
+        SESSION_MEMORY.pop(client_key_hash, None)
+    return memory_db.delete_client_memory(client_key_hash, cfg.MEMORY_DB_PATH)
+
+
+def delete_chat_from_memory(client_key_hash: str, chat_id: str) -> int:
+    """Remove a single chat for a client from RAM and SQLite."""
+    with SESSION_LOCK:
+        ns_store = SESSION_MEMORY.get(client_key_hash)
+        if ns_store is not None:
+            ns_store.pop(chat_id, None)
+    return memory_db.delete_chat_memory(client_key_hash, chat_id, cfg.MEMORY_DB_PATH)
 
 
 def _sanitize_messages_list(raw_msgs: Any) -> list[dict[str, Any]]:
@@ -150,7 +179,20 @@ def update_session_memory(
             by_lru = sorted(ns_store.items(), key=lambda kv: kv[1].get("updated", 0))
             for old_sid, _ in by_lru[: len(ns_store) - cfg.MAX_SESSIONS]:
                 ns_store.pop(old_sid, None)
-        return sorted(ns_store.values(), key=lambda x: x.get("updated", 0))
+        ordered = sorted(ns_store.values(), key=lambda x: x.get("updated", 0))
+        snapshot = {
+            sid: {
+                "id": s["id"],
+                "title": s["title"],
+                "updated": s["updated"],
+                "messages": [dict(m) for m in s["messages"]],
+            }
+            for sid, s in ns_store.items()
+        }
+
+    if _DB_INITIALIZED or cfg.MEMORY_DB_PATH.exists():
+        memory_db.save_client_sessions(namespace, snapshot, cfg.MEMORY_DB_PATH)
+    return ordered
 
 
 def _extract_user_name(
@@ -233,32 +275,41 @@ def _extract_ordinal(q: str) -> tuple[int, bool] | None:
     return None
 
 
+_MSG_ORDINAL_RE = re.compile(
+    r"\b(?:"
+    r"(?:first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last|previous|pehla|pehle|pahla|dusra|doosra|teesra|tisra|chautha|panchva|\d+(?:st|nd|rd|th)?)\s+(?:message|question|sawaal)"
+    r"|(?:message|question)\s+(?:number\s+)?\d+"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_PREV_CHAT_REF_RE = re.compile(
+    r"\b(?:previous|last|earlier|other|pichla|pichle)\s+chat\b"
+    r"|\b(?:1st|first|2nd|second|3rd|third|4th|fourth|5th|fifth|pehla|dusra|doosra)\s+chat\b"
+    r"|\bchat\s+(?:history|session|#?\d+)\b"
+    r"|\b(?:all\s+chats|my\s+chats)\b",
+    re.IGNORECASE,
+)
+
+
 def try_fast_memory_response(
     messages: list[dict[str, Any]],
     chat_id: str | None,
     ordered_sessions: list[dict[str, Any]],
 ) -> str | None:
-    """Build structured memory recall text for chat history or previous message queries."""
+    """Build structured memory recall text for chat history or previous chat/message queries."""
     _, user_query = _last_user_raw_and_norm(messages)
     if not user_query:
         return None
 
-    asks_memory = cfg.has_any_word(
-        user_query,
-        (
-            "chat history", "all chats", "my chats", "previous chat", "last chat",
-            "1st chat", "2nd chat", "3rd chat", "4th chat", "5th chat",
-            "first chat", "second chat", "third chat", "pehla chat", "dusra chat", "doosra chat",
-            "1st message", "2nd message", "3rd message", "first message", "second message",
-            "1st question", "2nd question", "first question", "second question",
-            "kya pucha", "kya baat hui", "kya tha",
-        ),
-    )
-    if not asks_memory:
+    has_msg_ordinal = bool(_MSG_ORDINAL_RE.search(user_query))
+    has_chat_ref = bool(_PREV_CHAT_REF_RE.search(user_query))
+    if not (has_msg_ordinal or has_chat_ref):
         return None
 
     prior_user_msgs = [str(m.get("content", "")) for m in messages[:-1] if m.get("role") == "user"]
     sidebar_sessions = list(reversed(ordered_sessions))
+    other_sessions = [s for s in sidebar_sessions if not chat_id or s.get("id") != chat_id]
 
     if cfg.has_any_word(user_query, ("chat history", "all chats", "my chats")):
         if not sidebar_sessions:
@@ -274,34 +325,59 @@ def try_fast_memory_response(
         return None
     ordinal, from_end = parsed
 
-    asks_message_only = cfg.has_any_word(user_query, ("message", "question", "sawaal", "pucha"))
-    if asks_message_only or len(sidebar_sessions) <= 1:
-        if not prior_user_msgs:
-            return "There are no earlier messages in this chat session yet."
-        idx = (len(prior_user_msgs) - ordinal) if from_end else (ordinal - 1)
-        if idx < 0 or idx >= len(prior_user_msgs):
-            return f"You have **{len(prior_user_msgs)}** earlier message(s) in this chat, so that message was not found."
-        label = f"last #{ordinal}" if from_end else f"#{idx + 1}"
-        return f"Your {label} message in this chat (#{idx + 1}) was:\n\n> {prior_user_msgs[idx]}"
+    # Explicit previous/earlier/numbered chat reference: never read the active chat as "previous chat".
+    if has_chat_ref:
+        is_relative_prev = cfg.has_any_word(user_query, ("previous", "last", "earlier", "other", "pichla", "pichle"))
+        if is_relative_prev:
+            if not other_sessions:
+                return "There is no previous chat session recorded yet."
+            sess_idx = ordinal - 1 if (not has_msg_ordinal and ordinal >= 1) else 0
+            if sess_idx < 0 or sess_idx >= len(other_sessions):
+                return f"You have **{len(other_sessions)}** earlier chat session(s), so that session was not found."
+            sess = other_sessions[sess_idx]
+            display_num = sess_idx + 1
+        else:
+            if not sidebar_sessions:
+                return "No chat sessions are recorded in memory yet."
+            sess_idx = (len(sidebar_sessions) - ordinal) if from_end else (ordinal - 1)
+            if sess_idx < 0 or sess_idx >= len(sidebar_sessions):
+                return f"You currently have **{len(sidebar_sessions)}** chat session(s), so that session was not found."
+            sess = sidebar_sessions[sess_idx]
+            if chat_id and sess.get("id") == chat_id and other_sessions:
+                sess = other_sessions[0]
+            display_num = sess_idx + 1
 
-    if from_end:
-        s_idx = (ordinal - 1) + (1 if sidebar_sessions[0].get("id") == chat_id else 0)
-    else:
-        s_idx = ordinal - 1
-    if s_idx < 0 or s_idx >= len(sidebar_sessions):
-        return f"You currently have **{len(sidebar_sessions)}** chat session(s), so that session was not found."
+        if has_msg_ordinal:
+            sess_user_msgs = [str(m.get("content", "")) for m in sess.get("messages", []) if m.get("role") == "user"]
+            if not sess_user_msgs:
+                return f"No user messages were found in **{sess.get('title', 'Previous chat')}**."
+            m_parsed = _extract_ordinal(_MSG_ORDINAL_RE.search(user_query).group(0).lower())  # type: ignore[union-attr]
+            if m_parsed is None:
+                m_idx = 0
+            else:
+                m_ord, m_from_end = m_parsed
+                m_idx = (len(sess_user_msgs) - m_ord) if m_from_end else (m_ord - 1)
+            if m_idx < 0 or m_idx >= len(sess_user_msgs):
+                return f"That previous chat has **{len(sess_user_msgs)}** user message(s), so message #{m_idx + 1} was not found."
+            return f"Your message #{m_idx + 1} in **{sess.get('title', 'the previous chat')}** was:\n\n> {sess_user_msgs[m_idx]}"
 
-    sess = sidebar_sessions[s_idx]
-    lines = [f"**Chat Session #{s_idx + 1}:** *{sess['title']}*\n"]
-    for m in sess["messages"][:6]:
-        who = "**You:**" if m["role"] == "user" else "**Opti Matrix AI:**"
-        snippet = m["content"].replace("\n", " ").strip()
-        if len(snippet) > 220:
-            snippet = snippet[:220] + "..."
-        lines.append(f"- {who} {snippet}")
-    if len(sess["messages"]) > 6:
-        lines.append(f"\n*(+{len(sess['messages']) - 6} more messages in this session)*")
-    return "\n".join(lines)
+        lines = [f"**Chat Session #{display_num}:** *{sess['title']}*\n"]
+        for m in sess.get("messages", []):
+            who = "**You:**" if m["role"] == "user" else "**Opti Matrix AI:**"
+            snippet = str(m.get("content", "")).replace("\n", " ").strip()
+            if len(snippet) > 300:
+                snippet = snippet[:300] + "..."
+            lines.append(f"- {who} {snippet}")
+        return "\n".join(lines)
+
+    # Message ordinal within the active chat only (e.g., "what was my 1st message")
+    if not prior_user_msgs:
+        return "There are no earlier messages in this chat session yet."
+    idx = (len(prior_user_msgs) - ordinal) if from_end else (ordinal - 1)
+    if idx < 0 or idx >= len(prior_user_msgs):
+        return f"You have **{len(prior_user_msgs)}** earlier message(s) in this chat, so that message was not found."
+    label = f"last #{ordinal}" if from_end else f"#{idx + 1}"
+    return f"Your {label} message in this chat (#{idx + 1}) was:\n\n> {prior_user_msgs[idx]}"
 
 
 def format_project_list(heading: str, projects: list[dict[str, Any]]) -> list[str]:
@@ -885,13 +961,33 @@ def build_identity_or_smalltalk_messages(messages: list[dict[str, Any]]) -> list
         h = local_dt.hour
         period = "morning" if 5 <= h < 12 else ("afternoon" if 12 <= h < 17 else ("evening" if 17 <= h < 21 else "night"))
 
+        is_ack = bool(
+            re.search(
+                r"^\s*(?:(?:ohh?[\s,.]+)?(?:ok(?:ay)?)(?:[\s,.]+ok(?:ay)?)*|alright|got\s+it|achha|accha|theek\s+hai|thik\s+hai)[\s!.]*$",
+                user_query,
+            )
+        )
+        if is_ack:
+            name_note = f" You are speaking with {user_name}." if user_name else ""
+            return [
+                {
+                    "role": "system",
+                    "content": (
+                        f"You are Opti Matrix AI, the official AI Assistant of {company_name}.{name_note} "
+                        "The user sent a brief acknowledgment ('ok' / 'got it'). "
+                        "Do NOT greet them with 'Hello' or 'Hi' or restart the conversation. "
+                        "Reply warmly in 1 short sentence (e.g., 'Great, let me know if you need anything else!') and stay ready to help."
+                    ),
+                },
+                {"role": "user", "content": raw_last},
+            ]
+
         is_smalltalk = bool(
             re.search(
                 r"\b(?:is\s+it|it\s+is|abhi)\s+(?:morning|afternoon|evening|night|raat|subah|shaam)\b"
                 r"|\b(?:what(?:'s|\s+is)\s+the\s+time|what\s+time\s+is\s+it|current\s+time|time\s+kya\s+hua)\b"
                 r"|^\s*(?:ok(?:ay)?[\s,]+)?(?:thank\s*you|thanks|thx|shukriya|dhanyawad|good\s+day|have\s+a\s+(?:good|great|nice)\s+day|bye|goodbye|see\s+you)\b"
                 r"|^\s*(?:no|nope|nah|nothing|all\s+good)(?:[\s,]+(?:thanks|thank\s*you|(?:i|you)\s+don'?t\s+need(?:\s+(?:anything|to\s+(?:assist|help)(?:\s+me)?))?|not\s+now|all\s+good|nothing(?:\s+else)?))?[\s!.]*$"
-                r"|^\s*(?:ohh?[\s,.]+)?(?:ok(?:ay)?)(?:[\s,.]+ok(?:ay)?)*[\s!.]*$"
                 r"|^\s*(?:(?:hi|hello|hey|ok(?:ay)?)[\s,]+)*good\s+(?:morning|afternoon|evening|night)\b"
                 r"|^\s*(?:hi|hello|hey|hii|helo|namaste)(?:\s+(?:there|team|bot|ai|sir|bro|bhai|bhaiii|friend))?[\s!.,?]*$"
                 r"|^\s*(?:how\s+are\s+you|how\s+r\s+u|how\s+ho|kaise\s+ho|kese\s+ho)\b",
@@ -1043,9 +1139,83 @@ def _trim_conversation_history(messages: list[dict[str, Any]], current_query: st
     return trimmed
 
 
+def retrieve_earlier_conversation_snippets(
+    query: str,
+    chat_id: str | None,
+    ordered_sessions: list[dict[str, Any]] | None,
+    current_messages: list[dict[str, Any]] | None = None,
+    top_k: int = 3,
+    max_chars: int = 300,
+) -> list[str]:
+    """Retrieve top-k term-overlap snippets from the client's OTHER chats (and trimmed turns)."""
+    q_tokens = set(cfg.tokenize(query))
+    if not q_tokens:
+        return []
+
+    scored: list[tuple[int, int, str]] = []
+    seen_texts: set[str] = set()
+
+    if ordered_sessions:
+        for sess in ordered_sessions:
+            if not isinstance(sess, dict):
+                continue
+            sid = sess.get("id")
+            if chat_id and sid == chat_id:
+                continue
+            updated = int(sess.get("updated") or 0)
+            for m in sess.get("messages", []):
+                if not isinstance(m, dict):
+                    continue
+                content = str(m.get("content", "")).strip()
+                if not content:
+                    continue
+                overlap = len(q_tokens & set(cfg.tokenize(content)))
+                if overlap <= 0:
+                    continue
+                snippet = re.sub(r"\s+", " ", content)[:max_chars]
+                if snippet in seen_texts:
+                    continue
+                seen_texts.add(snippet)
+                scored.append((overlap, updated, snippet))
+
+    if current_messages and len(current_messages) > cfg.MAX_HISTORY_MESSAGES:
+        trimmed_out = current_messages[: -cfg.MAX_HISTORY_MESSAGES]
+        for idx, m in enumerate(trimmed_out):
+            if not isinstance(m, dict):
+                continue
+            content = str(m.get("content", "")).strip()
+            if not content:
+                continue
+            overlap = len(q_tokens & set(cfg.tokenize(content)))
+            if overlap <= 0:
+                continue
+            snippet = re.sub(r"\s+", " ", content)[:max_chars]
+            if snippet in seen_texts:
+                continue
+            seen_texts.add(snippet)
+            scored.append((overlap, idx, snippet))
+
+    scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return [item[2] for item in scored[:top_k]]
+
+
+def _format_memory_context_block(
+    user_name: str,
+    snippets: list[str],
+) -> str:
+    blocks: list[str] = []
+    if user_name:
+        blocks.append(f"Known user name: {user_name}")
+    if snippets:
+        lines = "\n".join(f"- {s}" for s in snippets)
+        blocks.append(f"Relevant earlier conversation:\n{lines}")
+    return "\n\n".join(blocks)
+
+
 def build_rag_messages_with_sources(
     messages: list[dict[str, Any]],
     ordered_sessions: list[dict[str, Any]] | None = None,
+    chat_id: str | None = None,
 ) -> tuple[list[dict[str, str]], list[str]]:
     """Build RAG-grounded chat messages along with the list of retrieved source filenames."""
     identity_msgs = build_identity_or_smalltalk_messages(messages)
@@ -1056,6 +1226,13 @@ def build_rag_messages_with_sources(
     user_name = _extract_user_name(messages, ordered_sessions)
     current_query = user_msgs[-1] if user_msgs else ""
     prev_query = user_msgs[-2] if len(user_msgs) >= 2 else ""
+    memory_snippets = retrieve_earlier_conversation_snippets(
+        current_query,
+        chat_id,
+        ordered_sessions,
+        current_messages=messages,
+    )
+    memory_block = _format_memory_context_block(user_name, memory_snippets)
 
     has_topic = cfg.has_any_word(
         current_query,
@@ -1215,7 +1392,8 @@ def build_rag_messages_with_sources(
             f"{hr_note}{price_note}{website_note}"
             "Use conversation context and ONLY facts from Core Facts and Company Data below (reply in English A-Z for English/Hinglish).\n\n"
             f"Core Facts: {core_facts}\n\n"
-            f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
+            + (f"{memory_block}\n\n" if memory_block else "")
+            + f"=== COMPANY DATA ===\n{context_blocks}\n=== END COMPANY DATA ==="
         )
     else:
         in_broad_scope = in_company_scope or cfg.has_any_word(search_query, ("you", "your", "me", "my", "i"))
@@ -1242,7 +1420,8 @@ def build_rag_messages_with_sources(
             "No exact matching document snippet was found in company data. Reply warmly and concisely in English (A-Z) using conversation context, "
             f"or ask the user to clarify their question about {company_name}. "
             f"If needed, direct them to {official_email}" + (f" or {head_phone}" if head_phone else "") + ". Never guess timings, prices, or URLs.\n\n"
-            f"Company Reference: Bot: Opti Matrix AI | Company: {company_name} | Website: https://www.optimatrix.in/ | "
+            + (f"{memory_block}\n\n" if memory_block else "")
+            + f"Company Reference: Bot: Opti Matrix AI | Company: {company_name} | Website: https://www.optimatrix.in/ | "
             f"Founder & CEO: {ceo.get('name', 'Vishal Shah')} | Email: {official_email} | Sales: {sales_phone} | HR: {hr_email} / {hr_phone}"
         )
 
@@ -1265,6 +1444,25 @@ class ChatPlan:
     append_suffix: str = ""
     varied_reply: bool = False
     guided_max_tokens: int | None = None
+
+
+def _inject_guided_memory(
+    guided_msgs: list[dict[str, str]],
+    query: str,
+    chat_id: str | None,
+    ordered_sessions: list[dict[str, Any]],
+    messages: list[dict[str, Any]],
+) -> list[dict[str, str]]:
+    if not guided_msgs or guided_msgs[0].get("role") != "system":
+        return guided_msgs
+    snippets = retrieve_earlier_conversation_snippets(query, chat_id, ordered_sessions, current_messages=messages)
+    user_name = _extract_user_name(messages)
+    block = _format_memory_context_block(user_name, snippets)
+    if not block:
+        return guided_msgs
+    updated = [dict(m) for m in guided_msgs]
+    updated[0]["content"] = f"{updated[0]['content']}\n\n{block}"
+    return updated
 
 
 def prepare_chat_plan(
@@ -1309,33 +1507,45 @@ def prepare_chat_plan(
         if list_start != -1:
             return ChatPlan(
                 route="project_hybrid",
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            f"You are Opti Matrix AI, the official AI Assistant of {company_name}. "
-                            "Write ONLY 1 warm, natural sentence introducing the matching projects for the user's request. "
-                            "Do NOT list any project names or URLs yourself because the verified list will appear right below your sentence."
-                        ),
-                    },
-                    {"role": "user", "content": last_raw},
-                ],
+                messages=_inject_guided_memory(
+                    [
+                        {
+                            "role": "system",
+                            "content": (
+                                f"You are Opti Matrix AI, the official AI Assistant of {company_name}. "
+                                "Write ONLY 1 warm, natural sentence introducing the matching projects for the user's request. "
+                                "Do NOT list any project names or URLs yourself because the verified list will appear right below your sentence."
+                            ),
+                        },
+                        {"role": "user", "content": last_raw},
+                    ],
+                    last_raw,
+                    chat_id,
+                    ordered_sessions,
+                    messages,
+                ),
                 append_suffix=project_text[list_start:].strip(),
                 guided_max_tokens=55,
             )
         return ChatPlan(
             route="project_llm",
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        f"You are Opti Matrix AI, the official AI Assistant of {company_name}. "
-                        "Respond naturally using the Verified Project Data below.\n\n"
-                        f"Verified Project Data:\n{project_text[:min(cfg.MAX_CONTEXT_CHARS, 1100)]}"
-                    ),
-                },
-                {"role": "user", "content": last_raw},
-            ],
+            messages=_inject_guided_memory(
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            f"You are Opti Matrix AI, the official AI Assistant of {company_name}. "
+                            "Respond naturally using the Verified Project Data below.\n\n"
+                            f"Verified Project Data:\n{project_text[:min(cfg.MAX_CONTEXT_CHARS, 1100)]}"
+                        ),
+                    },
+                    {"role": "user", "content": last_raw},
+                ],
+                last_raw,
+                chat_id,
+                ordered_sessions,
+                messages,
+            ),
             guided_max_tokens=220,
         )
 
@@ -1343,26 +1553,36 @@ def prepare_chat_plan(
     if unavailable_text is not None:
         return ChatPlan(
             route="unavailable_guard",
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        f"You ARE the official AI Assistant of {company_name}. "
-                        "Rephrase the verified statement below in natural, friendly, varied words (1-3 short sentences). "
-                        "Include the exact email/phone numbers if present, and NEVER invent numbers, salaries, or open roles.\n\n"
-                        f"Verified Fact:\n{unavailable_text}"
-                    ),
-                },
-                {"role": "user", "content": last_raw},
-            ],
+            messages=_inject_guided_memory(
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            f"You ARE the official AI Assistant of {company_name}. "
+                            "Rephrase the verified statement below in natural, friendly, varied words (1-3 short sentences). "
+                            "Include the exact email/phone numbers if present, and NEVER invent numbers, salaries, or open roles.\n\n"
+                            f"Verified Fact:\n{unavailable_text}"
+                        ),
+                    },
+                    {"role": "user", "content": last_raw},
+                ],
+                last_raw,
+                chat_id,
+                ordered_sessions,
+                messages,
+            ),
             varied_reply=True,
         )
 
     identity_msgs = build_identity_or_smalltalk_messages(messages)
     if identity_msgs is not None:
-        return ChatPlan(route="identity_or_guard", messages=identity_msgs, varied_reply=True)
+        return ChatPlan(
+            route="identity_or_guard",
+            messages=_inject_guided_memory(identity_msgs, last_raw, chat_id, ordered_sessions, messages),
+            varied_reply=True,
+        )
 
-    rag_messages, hit_sources = build_rag_messages_with_sources(messages, ordered_sessions)
+    rag_messages, hit_sources = build_rag_messages_with_sources(messages, ordered_sessions, chat_id=chat_id)
     return ChatPlan(
         route="llm" if hit_sources else "no_context",
         messages=rag_messages,

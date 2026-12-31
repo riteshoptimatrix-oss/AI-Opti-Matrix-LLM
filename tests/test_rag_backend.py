@@ -79,12 +79,19 @@ class RagBackendTests(unittest.TestCase):
         self.dense_patch.start()
         self.cfg_dense_patch = patch.object(rb.cfg, "ENABLE_DENSE_EMBEDDINGS", False)
         self.cfg_dense_patch.start()
+        self.db_patch = patch.object(rb.cfg, "MEMORY_DB_PATH", self.data_dir / "memory.db")
+        self.db_patch.start()
+        rb.cfg.ENABLE_FAQ_FAST_PATH = False
+        rb.cfg.ENABLE_PROJECT_FAST_PATH = False
+        rb.cfg.ENABLE_MEMORY_FAST_PATH = False
+        rb.intents._DB_INITIALIZED = False
         rb.RATE_LIMITER.clear()
         self.idx = rb.CompanyIndex(self.data_dir)
         self.idx.ensure_fresh(background_dense=False)
         self.facts = rb.FactsStore(self.data_dir)
 
     def tearDown(self) -> None:
+        self.db_patch.stop()
         self.cfg_dense_patch.stop()
         self.dense_patch.stop()
         self.tmp.cleanup()
@@ -189,6 +196,14 @@ class RagBackendTests(unittest.TestCase):
             self.assertIsNotNone(msgs, f"Expected CEO clarification prompt for {q!r}")
             self.assertIn("No, I am Opti Matrix AI", msgs[0]["content"])
 
+        ack_msgs = rb.build_identity_or_smalltalk_messages([
+            {"role": "user", "content": "what is your email?"},
+            {"role": "assistant", "content": "Our official email address is info@optimatrix.in."},
+            {"role": "user", "content": "ok"},
+        ])
+        self.assertIsNotNone(ack_msgs)
+        self.assertIn("Do NOT greet them with 'Hello'", ack_msgs[0]["content"])
+
     def test_user_name_not_leaked_across_sessions_and_prompts_stay_clean(self) -> None:
         old_sessions = [{"id": "old1", "title": "Old", "updated": 1, "messages": [{"role": "user", "content": "I am Nikhil"}]}]
         self.assertEqual(rb._extract_user_name([{"role": "user", "content": "What is my name"}], old_sessions), "")
@@ -292,6 +307,254 @@ class RagBackendTests(unittest.TestCase):
             rb.SESSION_MEMORY["client-merge"]["chat-id-test"]["messages"][0]["content"],
             "Full long message content",
         )
+
+    def test_phase2_previous_chat_first_message_recall(self) -> None:
+        c1_msgs = [
+            {"role": "user", "content": "My project codename is BlueFalcon."},
+            {"role": "assistant", "content": "Noted BlueFalcon!"},
+        ] + [
+            {"role": "user" if i % 2 == 0 else "assistant", "content": f"Turn {i + 1}"}
+            for i in range(2, 10)
+        ]
+        ordered = [
+            {"id": "chat-1", "title": "BlueFalcon", "updated": 1000, "messages": c1_msgs},
+            {"id": "chat-2", "title": "Active", "updated": 2000, "messages": [{"role": "user", "content": "Hello"}]},
+        ]
+        ans = rb.try_fast_memory_response(
+            [
+                {"role": "user", "content": "Hello"},
+                {"role": "assistant", "content": "Hi!"},
+                {"role": "user", "content": "What was my first message in the previous chat?"},
+            ],
+            "chat-2",
+            ordered,
+        )
+        self.assertIsNotNone(ans)
+        self.assertIn("BlueFalcon", ans)
+        self.assertNotIn("Hello", ans)
+
+    def test_phase2_bare_message_falls_back_to_rag(self) -> None:
+        ordered = [
+            {"id": "chat-1", "title": "Old", "updated": 1000, "messages": [{"role": "user", "content": "BlueFalcon"}]},
+        ]
+        self.assertIsNone(
+            rb.try_fast_memory_response(
+                [{"role": "user", "content": "send me a message about services"}],
+                "chat-2",
+                ordered,
+            )
+        )
+
+    def test_phase2_previous_chat_reads_full_history_beyond_six(self) -> None:
+        c1_msgs = [
+            {"role": "user" if i % 2 == 0 else "assistant", "content": f"Turn {i + 1}"}
+            for i in range(10)
+        ]
+        ordered = [
+            {"id": "chat-1", "title": "Full", "updated": 1000, "messages": c1_msgs},
+            {"id": "chat-2", "title": "Active", "updated": 2000, "messages": [{"role": "user", "content": "Hello"}]},
+        ]
+        full_ans = rb.try_fast_memory_response(
+            [{"role": "user", "content": "Show me the previous chat"}],
+            "chat-2",
+            ordered,
+        )
+        self.assertIsNotNone(full_ans)
+        self.assertIn("Turn 10", full_ans)
+
+    def test_phase2_memory_routes_require_valid_token(self) -> None:
+        rb.intents.load_persisted_memory()
+        with TestClient(rb.app) as client:
+            self.assertEqual(client.delete("/v1/memory").status_code, 401)
+            self.assertEqual(client.delete("/v1/memory/chat-1", headers={"X-Client-Token": "bad-token"}).status_code, 401)
+            r_bad_chat = client.post(
+                "/v1/chat/completions",
+                json={"messages": [{"role": "user", "content": "hi"}]},
+                headers={"X-Client-Token": "bad-token"},
+            )
+            self.assertEqual(r_bad_chat.status_code, 401)
+
+    def test_phase2_register_stores_hash_and_ignores_legacy_client_id(self) -> None:
+        rb.intents.load_persisted_memory()
+        with TestClient(rb.app) as client:
+            reg = client.post("/v1/client/register")
+            self.assertEqual(reg.status_code, 200)
+            token = reg.json()["client_token"]
+            self.assertTrue(len(token) >= 32)
+            key_hash = rb.memory_db.hash_token(token)
+            self.assertIsNotNone(rb.memory_db.verify_client_token(token, rb.cfg.MEMORY_DB_PATH))
+
+            # Raw token is never stored in SQLite
+            conn = rb.memory_db._connect(rb.cfg.MEMORY_DB_PATH)
+            try:
+                rows = conn.execute("SELECT client_key_hash FROM clients").fetchall()
+            finally:
+                conn.close()
+            self.assertEqual(rows, [(key_hash,)])
+
+            # Legacy client_id without X-Client-Token is ignored
+            with patch.object(rb, "ENABLE_FAQ_FAST_PATH", True):
+                r_old = client.post(
+                    "/v1/chat/completions",
+                    json={"messages": [{"role": "user", "content": "who is the CEO?"}], "client_id": "legacy-id", "chat_id": "legacy-chat"},
+                )
+                self.assertEqual(r_old.status_code, 200)
+            self.assertNotIn("legacy-id", rb.SESSION_MEMORY)
+
+    def test_phase2_no_token_leaves_sqlite_counts_unchanged(self) -> None:
+        rb.intents.load_persisted_memory()
+        with TestClient(rb.app) as client:
+            tok = client.post("/v1/client/register").json()["client_token"]
+            with patch.object(rb, "ENABLE_FAQ_FAST_PATH", True):
+                client.post(
+                    "/v1/chat/completions",
+                    json={"messages": [{"role": "user", "content": "who is the CEO?"}], "chat_id": "c-seed"},
+                    headers={"X-Client-Token": tok},
+                )
+            conn = rb.memory_db._connect(rb.cfg.MEMORY_DB_PATH)
+            try:
+                before_chats = conn.execute("SELECT COUNT(*) FROM chats").fetchone()[0]
+                before_msgs = conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+            finally:
+                conn.close()
+
+            with patch.object(rb, "ENABLE_FAQ_FAST_PATH", True):
+                r_no_tok = client.post(
+                    "/v1/chat/completions",
+                    json={
+                        "messages": [{"role": "user", "content": "who is the CEO?"}],
+                        "client_id": "legacy-id",
+                        "chat_id": "c-no-tok",
+                        "sessions": [{"id": "c-extra", "title": "Extra", "updated": 1000, "messages": [{"role": "user", "content": "x"}]}],
+                    },
+                )
+                self.assertEqual(r_no_tok.status_code, 200)
+
+            conn = rb.memory_db._connect(rb.cfg.MEMORY_DB_PATH)
+            try:
+                after_chats = conn.execute("SELECT COUNT(*) FROM chats").fetchone()[0]
+                after_msgs = conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+            finally:
+                conn.close()
+            self.assertEqual((before_chats, before_msgs), (after_chats, after_msgs))
+
+    def test_phase2_sqlite_persistence_survives_ram_wipe(self) -> None:
+        rb.intents.load_persisted_memory()
+        with TestClient(rb.app) as client:
+            token = client.post("/v1/client/register").json()["client_token"]
+            key_hash = rb.memory_db.hash_token(token)
+            with patch.object(rb, "ENABLE_FAQ_FAST_PATH", True):
+                r_ok = client.post(
+                    "/v1/chat/completions",
+                    json={
+                        "messages": [{"role": "user", "content": "My codename is BlueFalcon. Who is the CEO?"}],
+                        "chat_id": "c-persist",
+                    },
+                    headers={"X-Client-Token": token},
+                )
+                self.assertEqual(r_ok.status_code, 200)
+
+        with rb.SESSION_LOCK:
+            rb.SESSION_MEMORY.clear()
+        rb.intents.load_persisted_memory()
+        self.assertIn(key_hash, rb.SESSION_MEMORY)
+        self.assertIn("c-persist", rb.SESSION_MEMORY[key_hash])
+
+    def test_phase2_clear_and_delete_chat_memory_routes(self) -> None:
+        rb.intents.load_persisted_memory()
+        with TestClient(rb.app) as client:
+            token = client.post("/v1/client/register").json()["client_token"]
+            key_hash = rb.memory_db.hash_token(token)
+            schema = client.get("/openapi.json").json()
+            self.assertEqual(schema["paths"]["/v1/memory"]["delete"]["summary"], "Clear memory")
+
+            rb.update_session_memory(key_hash, "c-1", [{"role": "user", "content": "one"}], None)
+            rb.update_session_memory(key_hash, "c-2", [{"role": "user", "content": "two"}], None)
+            self.assertEqual(client.delete("/v1/memory/c-1", headers={"X-Client-Token": token}).status_code, 200)
+            self.assertNotIn("c-1", rb.SESSION_MEMORY.get(key_hash, {}))
+            self.assertIn("c-2", rb.SESSION_MEMORY.get(key_hash, {}))
+
+            self.assertEqual(client.delete("/v1/memory", headers={"X-Client-Token": token}).status_code, 200)
+            self.assertNotIn(key_hash, rb.SESSION_MEMORY)
+
+    def test_phase2_retention_purge_and_active_client_last_seen(self) -> None:
+        rb.intents.load_persisted_memory()
+        old_ms = int((rb.intents.time.time() - (35 * 86400)) * 1000)
+
+        # Inactive client (>30 days) is purged along with its chats/messages
+        tok_old = rb.memory_db.register_client(rb.cfg.MEMORY_DB_PATH)
+        h_old = rb.memory_db.hash_token(tok_old)
+        rb.memory_db.save_client_sessions(
+            h_old,
+            {"old-c": {"id": "old-c", "title": "Old", "updated": old_ms, "messages": [{"role": "user", "content": "old"}]}},
+            rb.cfg.MEMORY_DB_PATH,
+        )
+        conn = rb.memory_db._connect(rb.cfg.MEMORY_DB_PATH)
+        try:
+            with conn:
+                conn.execute("UPDATE chats SET updated = ? WHERE client_key_hash = ?", (old_ms, h_old))
+                conn.execute("UPDATE clients SET last_seen = ? WHERE client_key_hash = ?", (old_ms, h_old))
+        finally:
+            conn.close()
+
+        # Active client registered 35 days ago refreshes last_seen on authenticated request & keeps active data past 30 days
+        with TestClient(rb.app) as client:
+            tok_act = rb.memory_db.register_client(rb.cfg.MEMORY_DB_PATH)
+            h_act = rb.memory_db.hash_token(tok_act)
+            conn = rb.memory_db._connect(rb.cfg.MEMORY_DB_PATH)
+            try:
+                with conn:
+                    conn.execute("UPDATE clients SET created = ?, last_seen = ? WHERE client_key_hash = ?", (old_ms, old_ms, h_act))
+            finally:
+                conn.close()
+            with patch.object(rb, "ENABLE_FAQ_FAST_PATH", True):
+                r_act = client.post(
+                    "/v1/chat/completions",
+                    json={"messages": [{"role": "user", "content": "who is the CEO?"}], "chat_id": "c-active"},
+                    headers={"X-Client-Token": tok_act},
+                )
+                self.assertEqual(r_act.status_code, 200)
+
+        rb.memory_db.purge_expired(rb.cfg.MEMORY_DB_PATH, force=True)
+        loaded_after = rb.memory_db.load_all_sessions(rb.cfg.MEMORY_DB_PATH)
+        self.assertNotIn(h_old, loaded_after)
+        self.assertIn(h_act, loaded_after)
+        self.assertIn("c-active", loaded_after[h_act])
+
+    def test_phase2_term_overlap_recall_from_other_chats(self) -> None:
+        ordered = [
+            {
+                "id": "chat-old",
+                "title": "Project",
+                "updated": 1000,
+                "messages": [
+                    {"role": "user", "content": "My project codename is BlueFalcon and budget is 5000 USD."},
+                    {"role": "assistant", "content": "Great, we noted BlueFalcon."},
+                ],
+            }
+        ]
+        with patch.object(rb.rag, "INDEX", self.idx):
+            plan = rb.prepare_chat_plan(
+                [{"role": "user", "content": "Tell me about your services for my BlueFalcon budget"}],
+                "chat-new",
+                ordered,
+            )
+        sys_prompt = plan.messages[0]["content"]
+        self.assertIn("Relevant earlier conversation:", sys_prompt)
+        self.assertIn("BlueFalcon", sys_prompt)
+
+    def test_phase2_user_name_injected_in_rag_prompt(self) -> None:
+        with patch.object(rb.rag, "INDEX", self.idx):
+            plan = rb.prepare_chat_plan(
+                [
+                    {"role": "user", "content": "I am Ritesh"},
+                    {"role": "assistant", "content": "Hi Ritesh!"},
+                    {"role": "user", "content": "Tell me about Opti Matrix services"},
+                ],
+                "chat-new",
+                [],
+            )
+        self.assertIn("Known user name: Ritesh", plan.messages[0]["content"])
 
     def test_cache_key_changes_when_index_version_changes(self) -> None:
         v1 = self.idx.version

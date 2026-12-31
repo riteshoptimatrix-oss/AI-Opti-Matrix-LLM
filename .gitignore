@@ -16,6 +16,7 @@ LICENSE-LLVM-OpenMP
 logs/
 *.log
 backend/.dense_cache.npz
+data/
 
 # Python cache & virtual environments
 __pycache__/

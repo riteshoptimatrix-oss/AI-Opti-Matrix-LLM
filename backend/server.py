@@ -30,6 +30,7 @@ import uvicorn
 
 import config as cfg
 import intents
+import memory_db
 import rag
 
 # Re-export core symbols for direct imports and unit tests.
@@ -264,6 +265,7 @@ async def check_llama_health(
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     cfg.COMPANY_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    intents.load_persisted_memory()
     rag.INDEX.ensure_fresh(background_dense=True)
     if rag.INDEX.file_count == 0:
         cfg.logger.warning("Company data directory is empty (0 indexable files): %s", cfg.COMPANY_DATA_DIR)
@@ -358,7 +360,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"] if "*" in cfg.ALLOWED_ORIGINS else cfg.ALLOWED_ORIGINS,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -434,6 +436,40 @@ async def list_models() -> dict[str, Any]:
     }
 
 
+def _authenticate_client_token(request: Request) -> str | None:
+    """Validate X-Client-Token header against SQLite client hashes."""
+    token = request.headers.get("x-client-token")
+    return memory_db.verify_client_token(token, cfg.MEMORY_DB_PATH)
+
+
+@app.post("/v1/client/register")
+async def register_client_endpoint() -> dict[str, str]:
+    """Generate a new client token, store only its SHA-256 hash, and return it once."""
+    memory_db.init_db(cfg.MEMORY_DB_PATH)
+    token = memory_db.register_client(cfg.MEMORY_DB_PATH)
+    return {"client_token": token}
+
+
+@app.delete("/v1/memory", summary="Clear memory")
+async def clear_memory(request: Request) -> JSONResponse:
+    """Clear all stored chats and messages for the calling client."""
+    client_key_hash = _authenticate_client_token(request)
+    if client_key_hash is None:
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    deleted = intents.clear_client_memory(client_key_hash)
+    return JSONResponse(status_code=200, content={"status": "cleared", "deleted_chats": deleted})
+
+
+@app.delete("/v1/memory/{chat_id}", summary="Delete chat memory")
+async def delete_chat_memory_endpoint(chat_id: str, request: Request) -> JSONResponse:
+    """Delete stored rows for a single chat belonging to the calling client."""
+    client_key_hash = _authenticate_client_token(request)
+    if client_key_hash is None:
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    deleted = intents.delete_chat_from_memory(client_key_hash, chat_id)
+    return JSONResponse(status_code=200, content={"status": "deleted", "deleted_chats": deleted})
+
+
 async def _open_upstream(
     client: httpx.AsyncClient,
     payload: dict[str, Any],
@@ -463,13 +499,26 @@ async def chat_completions(request: Request, body: ChatCompletionRequest) -> Res
             headers={"Retry-After": str(retry_after)},
         )
 
+    raw_token = request.headers.get("x-client-token")
+    client_key_hash: str | None = None
+    if raw_token is not None:
+        client_key_hash = memory_db.verify_client_token(raw_token, cfg.MEMORY_DB_PATH)
+        if client_key_hash is None:
+            _log_request(request_id, "unauthorized", [], start_time, 401)
+            return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+
     messages = [m for m in body.messages if isinstance(m, dict)]
     stream = bool(body.stream)
-    ordered_sessions = intents.update_session_memory(
-        body.client_id,
-        body.chat_id,
-        messages,
-        [s for s in body.sessions if isinstance(s, dict)] if isinstance(body.sessions, list) else None,
+    # Old body.client_id values are no longer accepted; memory requires a verified X-Client-Token.
+    ordered_sessions = (
+        intents.update_session_memory(
+            client_key_hash,
+            body.chat_id,
+            messages,
+            [s for s in body.sessions if isinstance(s, dict)] if isinstance(body.sessions, list) else None,
+        )
+        if client_key_hash is not None
+        else []
     )
     model_name = str(body.model or DEFAULT_MODEL)
 
