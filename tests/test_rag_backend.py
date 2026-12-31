@@ -77,11 +77,15 @@ class RagBackendTests(unittest.TestCase):
         )
         self.dense_patch = patch.object(rb, "ENABLE_DENSE_EMBEDDINGS", False)
         self.dense_patch.start()
+        self.cfg_dense_patch = patch.object(rb.cfg, "ENABLE_DENSE_EMBEDDINGS", False)
+        self.cfg_dense_patch.start()
+        rb.RATE_LIMITER.clear()
         self.idx = rb.CompanyIndex(self.data_dir)
         self.idx.ensure_fresh(background_dense=False)
         self.facts = rb.FactsStore(self.data_dir)
 
     def tearDown(self) -> None:
+        self.cfg_dense_patch.stop()
         self.dense_patch.stop()
         self.tmp.cleanup()
 
@@ -124,7 +128,7 @@ class RagBackendTests(unittest.TestCase):
             self.assertEqual(rb.normalize_hinglish(sentence), sentence)
 
     def test_no_context_branch_instructs_official_email(self) -> None:
-        with patch.object(rb, "INDEX", self.idx):
+        with patch.object(rb.rag, "INDEX", self.idx):
             msgs = rb.build_rag_messages([{"role": "user", "content": "xyzzyqwertyplugh"}])
         sys_msg = msgs[0]["content"]
         self.assertIn("info@optimatrix.in", sys_msg)
@@ -141,7 +145,7 @@ class RagBackendTests(unittest.TestCase):
             {"role": "assistant", "content": "We can definitely build a Flutter e-commerce app with Razorpay integration."},
             {"role": "user", "content": "What are the payment terms for this project?"},
         ]
-        with patch.object(rb, "INDEX", self.idx):
+        with patch.object(rb.rag, "INDEX", self.idx):
             msgs = rb.build_rag_messages(convo)
         self.assertEqual(len(msgs), 4)
         self.assertEqual(msgs[1]["content"], convo[0]["content"])
@@ -222,7 +226,7 @@ class RagBackendTests(unittest.TestCase):
         self.assertEqual(filt2.feed("2 < 5 is true") + filt2.flush(), "2 < 5 is true")
 
     def test_multi_tech_project_filter(self) -> None:
-        with patch.object(rb, "INDEX", self.idx):
+        with patch.object(rb.rag, "INDEX", self.idx):
             resp = rb.try_fast_project_response(
                 [{"role": "user", "content": "Show me PHP and HTML5 web projects built by Opti Matrix"}]
             )
@@ -317,7 +321,7 @@ class RagBackendTests(unittest.TestCase):
                     self.assertIn("Azon Live", body)
                     self.assertTrue(fake_stream.closed)
 
-                # 7. Upstream unavailable -> clean 502 JSON
+                # 7. Upstream unavailable -> clean 502 JSON (and semaphore still released)
                 with patch.object(rb, "_open_upstream", new=AsyncMock(side_effect=httpx.ConnectError("refused"))):
                     r = client.post(
                         "/v1/chat/completions",
@@ -325,6 +329,53 @@ class RagBackendTests(unittest.TestCase):
                     )
                     self.assertEqual(r.status_code, 502)
                     self.assertIn("unavailable", r.json()["error"].lower())
+
+                # 8. Per-IP rate limiting returns 429 + Retry-After + CORS
+                rb.RATE_LIMITER.clear()
+                with patch.object(rb, "RATE_LIMIT_PER_MIN", 2), patch.object(rb, "ENABLE_FAQ_FAST_PATH", True):
+                    for _ in range(2):
+                        ok = client.post(
+                            "/v1/chat/completions",
+                            json={"messages": [{"role": "user", "content": "who is the CEO?"}], "stream": False},
+                        )
+                        self.assertEqual(ok.status_code, 200)
+                    limited = client.post(
+                        "/v1/chat/completions",
+                        json={"messages": [{"role": "user", "content": "who is the CEO?"}], "stream": False},
+                        headers={"Origin": "http://localhost"},
+                    )
+                    self.assertEqual(limited.status_code, 429)
+                    self.assertIsNotNone(limited.headers.get("retry-after"))
+                    self.assertEqual(limited.headers.get("access-control-allow-origin"), "*")
+
+    def test_precomputed_source_tokens_and_disk_dense_cache(self) -> None:
+        self.assertEqual(len(self.idx.source_tokens), len(self.idx.chunks))
+        cache_file = self.data_dir / ".dense_cache.npz"
+
+        class _FakeModel:
+            def __init__(self) -> None:
+                self.encode_calls = 0
+
+            def encode(self, texts, normalize_embeddings=True):
+                import numpy as np
+                self.encode_calls += 1
+                return np.ones((len(texts), 4), dtype="float32") * 0.5
+
+        fake_model = _FakeModel()
+        with patch.object(rb.rag, "get_dense_model", return_value=fake_model), patch.object(
+            rb.cfg, "ENABLE_DENSE_EMBEDDINGS", True
+        ):
+            idx1 = rb.CompanyIndex(self.data_dir, cache_path=cache_file)
+            idx1.ensure_fresh(background_dense=False)
+            self.assertEqual(idx1.dense_status, "ready")
+            self.assertTrue(cache_file.exists())
+            self.assertEqual(fake_model.encode_calls, 1)
+
+            # Second index on identical data loads from disk cache without calling model.encode()
+            idx2 = rb.CompanyIndex(self.data_dir, cache_path=cache_file)
+            idx2.ensure_fresh(background_dense=False)
+            self.assertEqual(idx2.dense_status, "ready")
+            self.assertEqual(fake_model.encode_calls, 1)
 
 
 if __name__ == "__main__":

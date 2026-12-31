@@ -11,7 +11,8 @@ MODEL_URL="https://huggingface.co/bartowski/Qwen_Qwen3-1.7B-GGUF/resolve/main/Qw
 
 echo "=== 1. Installing system packages & firewall ==="
 apt update && apt upgrade -y
-apt install -y git curl python3 build-essential cmake libcurl4-openssl-dev nginx ufw
+apt install -y git curl python3 python3-pip build-essential cmake libcurl4-openssl-dev nginx ufw
+pip3 install -r "$PROJECT_DIR/backend/requirements.txt" || pip3 install --break-system-packages -r "$PROJECT_DIR/backend/requirements.txt"
 ufw allow OpenSSH
 ufw allow 15100/tcp
 ufw --force enable
@@ -78,6 +79,8 @@ Environment="ENABLE_PROJECT_FAST_PATH=false"
 Environment="ENABLE_MEMORY_FAST_PATH=false"
 Environment="ENABLE_DENSE_EMBEDDINGS=true"
 Environment="EMBEDDING_MODEL=all-MiniLM-L6-v2"
+Environment="LLM_MAX_CONCURRENCY=1"
+Environment="RATE_LIMIT_PER_MIN=30"
 ExecStart=/usr/bin/python3 $PROJECT_DIR/backend/server.py
 Restart=always
 RestartSec=3
